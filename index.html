@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="영상사진">
+<title>영상 사진 모음</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#22201c;--muted:#7b766d;--line:#e4ded2;--accent:#b4572e;--hl:#fff4c2}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:20;background:rgba(250,248,244,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar{max-width:1100px;margin:0 auto;padding:10px 16px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar h1{font-size:17px;margin:0 auto 0 0;font-weight:700;letter-spacing:-.2px}
+.bar h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.on{background:var(--hl);border-color:#e6cf6a}
+.chtabs,nav.toc{max-width:1100px;margin:0 auto;padding:0 16px 8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chtabs::-webkit-scrollbar,nav.toc::-webkit-scrollbar{display:none}
+.chtabs a{flex:none;font-size:13px;font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 11px;background:#fff}
+.chtabs a.active{background:var(--accent);border-color:var(--accent);color:#fff}
+nav.toc a{flex:none;font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:#fff}
+main{max-width:1100px;margin:0 auto;padding:10px 16px 80px}
+.notice{font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 0;line-height:1.55}
+section{padding-top:26px;scroll-margin-top:150px}
+section h2{font-size:21px;margin:0 0 4px;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+section h2 button{font-size:12px;padding:4px 10px}
+.meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.snote{font-size:13px;color:#4a463f;line-height:1.5;margin:-2px 0 6px;white-space:pre-wrap}
+.block{padding:14px 0 16px;border-top:1px solid var(--line)}
+.block:first-of-type{border-top:none}
+.imgs[style*="--c:1"]{max-width:620px}
+#pCount,#zCount{white-space:nowrap}
+.imgs{display:grid;gap:10px;grid-template-columns:repeat(var(--c),minmax(0,1fr))}
+@media (max-width:640px){.imgs{grid-template-columns:repeat(min(var(--c),2),minmax(0,1fr))}}
+figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.imgwrap{background:#111;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;aspect-ratio:4/3}
+.imgwrap img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.icap{font-size:13px;color:#4a463f;line-height:1.45;white-space:pre-wrap;outline:none}
+.icap:empty{display:none}
+body.editing .icap:empty{display:block}
+body.editing .icap:empty::before{content:"(사진 캡션 추가)";color:#bdb6a9}
+.bcap{margin-top:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;outline:none;padding-left:10px;border-left:3px solid var(--accent)}
+.bcap:empty::before{content:"(캡션 없음)";color:#b3ada2}
+body.editing .cap{background:var(--hl);border-radius:6px;cursor:text;padding:2px 6px}
+.bline{display:flex;align-items:flex-start;gap:8px}
+.bline .bcap{flex:1}
+.bline button{margin-top:9px;font-size:12px;padding:3px 9px;color:var(--muted)}
+/* presentation */
+.ov{position:fixed;inset:0;display:none;flex-direction:column;background:#0b0b0b;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov.open{display:flex}
+#present{z-index:100}#zoom{z-index:110}
+.vtop{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;font-size:13px}
+.vtop .sec{margin-right:auto;color:#bbb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtop button{background:#222;color:#eee;border-color:#333}
+.vtop button.on{background:#5a4a12;border-color:#8a7420}
+.pstage{position:relative;flex:1;overflow:hidden;padding:4px 10px}
+.pgrid{position:absolute;inset:4px 10px;display:grid;gap:8px}
+.pcell{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0}
+.pcell .pi{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.pcell img{max-width:100%;max-height:100%;object-fit:contain;display:block;-webkit-user-drag:none}
+.pcell .pic{font-size:13px;color:#cfc8b8;text-align:center;padding-top:4px;white-space:pre-wrap}
+.pcell .pic:empty{display:none}
+.navz{position:absolute;top:0;bottom:0;width:7%;min-width:36px;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.18);font-size:40px}
+.navz:hover{color:rgba(255,255,255,.6);background:rgba(255,255,255,.03)}
+.navz.l{left:0}.navz.r{right:0}
+.vcap{padding:10px 18px calc(env(safe-area-inset-bottom) + 14px);font-size:17px;line-height:1.5;text-align:center;min-height:54px;white-space:pre-wrap}
+.vcap .cap{outline:none}
+.vcap .cap[contenteditable=true]{background:#3a3214;color:#fff;border-radius:6px;padding:2px 6px}
+.ov.hidecap .vcap .cap,.ov.hidecap .pic{display:none}
+.ov.hidecap .vcap::after{content:"캡션 가림 — C 키 또는 '캡션' 버튼으로 보기";color:#666;font-size:13px}
+.zstage{position:relative;flex:1;overflow:hidden;cursor:grab}
+.zstage img{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;-webkit-user-drag:none;max-width:none;max-height:none}
+.zstage.zoomed .navz{display:none}
+#zoom.one .navz,#zoom.one #zCount{display:none}
+.hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:12px;color:#888;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:999px;font-size:13px;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+/* 앱 추가: 답 가리기 */
+body.quiz:not(.editing) .qz{filter:blur(7px);transition:filter .15s;cursor:pointer}
+body.quiz:not(.editing) .qz.reveal{filter:none}
+@media (hover:hover){body.quiz:not(.editing) .qz:hover{filter:none}}
+body.quiz:not(.editing) .vcap .qz,body.quiz:not(.editing) .pic.qz{filter:blur(9px)}
+body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{filter:none}
+@media (hover:hover){body.quiz:not(.editing) .vcap .qz:hover,body.quiz:not(.editing) .pic.qz:hover{filter:none}}
+/* 앱 추가: 저장 상태 */
+#syncDot{font-size:12px;color:var(--muted);white-space:nowrap}
+#syncDot.err{color:#c0392b}
+#btnCloud{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#btnCloud.warn{border-color:#d9822b;color:#b35c00}
+.loading{padding:60px 16px;text-align:center;color:var(--muted)}
+/* 앱 추가: 내보내기 창 */
+.panelbg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:150;display:flex;align-items:center;justify-content:center;padding:16px}
+.panelbg[hidden]{display:none}
+.panel{background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px 18px 14px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.panel h3{margin:0 0 10px;font-size:18px}
+.panel .opts label,.chlist label{display:block;font-size:14px;margin:6px 0;cursor:pointer}
+.panel .chs{display:flex;gap:6px;align-items:center;margin:12px 0 4px;font-size:13px;color:var(--muted)}
+.panel .chs button{font-size:12px;padding:3px 9px}
+.chlist{columns:2;column-gap:16px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+.exstat{font-size:13px;color:var(--muted);margin:10px 0;min-height:18px;line-height:1.5}
+.panel .row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="영상사진">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#faf8f4">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 id="title">영상 사진 모음<small id="subtitle"></small></h1>
+    <span id="syncDot"></span>
+    <button id="btnCloud" title="구글 드라이브 연동">☁️</button>
+    <button class="primary" id="btnPresent">▶ 프레젠테이션</button>
+    <button id="btnQuiz" title="캡션·질환명 흐리게 (Q)">🙈 답 가리기</button>
+    <button id="btnEdit">✏️ 캡션 수정</button>
+    <button id="btnSave">💾 수정본 저장</button>
+    <button id="btnExport" title="모든 장을 HTML·사진 zip으로 한꺼번에 내보내기 (Mac)">📦 내보내기</button>
+    <a href="review.html" id="btnImport" title="새 강의 PPTX 가져오기 (Mac)"><button>📥 가져오기</button></a>
+  </div>
+  <nav class="chtabs" id="chtabs"></nav>
+  <nav class="toc" id="toc"></nav>
+</header>
+<main id="main">
+  <div class="loading" id="loading">라이브러리를 불러오는 중…</div>
+</main>
+
+<div class="ov" id="present">
+  <div class="vtop">
+    <span class="sec qz" id="pSec"></span>
+    <span id="pCount"></span>
+    <button id="pCapBtn" title="캡션 가리기 (C)">캡션</button>
+    <button id="pEditBtn" title="캡션 수정">✏️</button>
+    <button id="pClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div class="pstage" id="pStage">
+    <div class="navz l" id="pL">‹</div>
+    <div class="pgrid" id="pGrid"></div>
+    <div class="navz r" id="pR">›</div>
+  </div>
+  <div class="vcap"><span class="cap qz" id="pCap"></span></div>
+</div>
+
+<div class="ov" id="zoom">
+  <div class="vtop">
+    <span class="sec qz" id="zSec"></span>
+    <span id="zCount"></span>
+    <button id="zReset" title="원래 크기 (0)">1:1</button>
+    <button id="zClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div class="zstage" id="zStage">
+    <div class="navz l" id="zL">‹</div>
+    <img id="zImg" alt="">
+    <div class="navz r" id="zR">›</div>
+    <div class="hint" id="zHint">휠·핀치로 확대 · 드래그로 이동 · 더블클릭 2.5배</div>
+  </div>
+  <div class="vcap"><span class="cap qz" id="zCap"></span></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="panelbg" id="expPanel" hidden>
+  <div class="panel">
+    <h3>📦 한꺼번에 내보내기</h3>
+    <div class="opts">
+      <label><input type="checkbox" id="exHtml" checked> 장별 단독 HTML (캡션 반영 · 다른 기기·노션용)</label>
+      <label><input type="checkbox" id="exZip" checked> 질환별 폴더로 묶은 사진 zip (원본 사진 + 캡션.txt)</label>
+    </div>
+    <div class="chs"><span>내보낼 장</span> <button id="exAll">모두</button> <button id="exNone">하나도 안 함</button> <button id="exThis">이 장만</button></div>
+    <div class="chlist" id="exList"></div>
+    <div class="exstat" id="exStat"></div>
+    <div class="row"><button id="exClose">닫기</button><button id="exOpen" hidden>📂 Finder에서 열기</button><button class="primary" id="exGo">내보내기 시작</button></div>
+  </div>
+</div>
+<script src="gauth.js"></script>
+<script src="store_drive.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261207-172721");</script>
+</body>
+</html>

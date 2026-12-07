@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#22201c;--muted:#7b766d;--line:#e4ded2;--accent:#b4572e;--hl:#fff4c2}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:20;background:rgba(250,248,244,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:0 auto;padding:10px 16px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar h1{font-size:17px;margin:0 auto 0 0;font-weight:700;letter-spacing:-.2px}
+.bar h1 small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.on{background:var(--hl);border-color:#e6cf6a}
+.chtabs,nav.toc{max-width:1100px;margin:0 auto;padding:0 16px 8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chtabs::-webkit-scrollbar,nav.toc::-webkit-scrollbar{display:none}
+.chtabs a{flex:none;font-size:13px;font-weight:600;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 11px;background:#fff}
+.chtabs a.active{background:var(--accent);border-color:var(--accent);color:#fff}
+nav.toc a{flex:none;font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:#fff}
+main{max-width:1100px;margin:0 auto;padding:10px 16px 80px}
+.notice{font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 0;line-height:1.55}
+section{padding-top:26px;scroll-margin-top:150px}
+section h2{font-size:21px;margin:0 0 4px;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+section h2 button{font-size:12px;padding:4px 10px}
+.meta{font-size:12px;color:var(--muted);margin-bottom:6px}
+.block{padding:14px 0 16px;border-top:1px solid var(--line)}
+.block:first-of-type{border-top:none}
+.imgs[style*="--c:1"]{max-width:620px}
+#pCount,#zCount{white-space:nowrap}
+.imgs{display:grid;gap:10px;grid-template-columns:repeat(var(--c),minmax(0,1fr))}
+@media (max-width:640px){.imgs{grid-template-columns:repeat(min(var(--c),2),minmax(0,1fr))}}
+figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.imgwrap{background:#111;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;aspect-ratio:4/3}
+.imgwrap img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.icap{font-size:13px;color:#4a463f;line-height:1.45;white-space:pre-wrap;outline:none}
+.icap:empty{display:none}
+body.editing .icap:empty{display:block}
+body.editing .icap:empty::before{content:"(사진 캡션 추가)";color:#bdb6a9}
+.bcap{margin-top:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;outline:none;padding-left:10px;border-left:3px solid var(--accent)}
+.bcap:empty::before{content:"(캡션 없음)";color:#b3ada2}
+body.editing .cap{background:var(--hl);border-radius:6px;cursor:text;padding:2px 6px}
+.bline{display:flex;align-items:flex-start;gap:8px}
+.bline .bcap{flex:1}
+.bline button{margin-top:9px;font-size:12px;padding:3px 9px;color:var(--muted)}
+/* presentation */
+.ov{position:fixed;inset:0;display:none;flex-direction:column;background:#0b0b0b;color:#eee;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov.open{display:flex}
+#present{z-index:100}#zoom{z-index:110}
+.vtop{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;font-size:13px}
+.vtop .sec{margin-right:auto;color:#bbb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtop button{background:#222;color:#eee;border-color:#333}
+.vtop button.on{background:#5a4a12;border-color:#8a7420}
+.pstage{position:relative;flex:1;overflow:hidden;padding:4px 10px}
+.pgrid{position:absolute;inset:4px 10px;display:grid;gap:8px}
+.pcell{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0}
+.pcell .pi{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.pcell img{max-width:100%;max-height:100%;object-fit:contain;display:block;-webkit-user-drag:none}
+.pcell .pic{font-size:13px;color:#cfc8b8;text-align:center;padding-top:4px;white-space:pre-wrap}
+.pcell .pic:empty{display:none}
+.navz{position:absolute;top:0;bottom:0;width:7%;min-width:36px;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.18);font-size:40px}
+.navz:hover{color:rgba(255,255,255,.6);background:rgba(255,255,255,.03)}
+.navz.l{left:0}.navz.r{right:0}
+.vcap{padding:10px 18px calc(env(safe-area-inset-bottom) + 14px);font-size:17px;line-height:1.5;text-align:center;min-height:54px;white-space:pre-wrap}
+.vcap .cap{outline:none}
+.vcap .cap[contenteditable=true]{background:#3a3214;color:#fff;border-radius:6px;padding:2px 6px}
+.ov.hidecap .vcap .cap,.ov.hidecap .pic{display:none}
+.ov.hidecap .vcap::after{content:"캡션 가림 — C 키 또는 '캡션' 버튼으로 보기";color:#666;font-size:13px}
+.zstage{position:relative;flex:1;overflow:hidden;cursor:grab}
+.zstage img{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;-webkit-user-drag:none;max-width:none;max-height:none}
+.zstage.zoomed .navz{display:none}
+#zoom.one .navz,#zoom.one #zCount{display:none}
+.hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:12px;color:#888;pointer-events:none;transition:opacity .6s;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:999px;font-size:13px;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>__TITLE__<small>영상진단학 · 조봉혜 · 사진 __COUNT__장 · 케이스 __BLOCKS__개</small></h1>
+    <button class="primary" id="btnPresent">▶ 프레젠테이션</button>
+    <button id="btnEdit">✏️ 캡션 수정</button>
+    <button id="btnSave">💾 수정본 저장</button>
+  </div>
+  <nav class="chtabs">__CHTABS__</nav>
+  <nav class="toc">__TOC__</nav>
+</header>
+<main>
+  <div class="notice">사진을 누르면 확대돼요 (휠·핀치 줌, 드래그 이동, 더블클릭 2.5배). <b>▶ 프레젠테이션</b>은 같은 케이스 사진을 한 페이지에 모아 한 장씩 넘겨요 (←/→ · 스와이프 · 화면 양옆 클릭, C 키로 캡션 가리기, Esc 종료). <b>✏️ 캡션 수정</b>을 켜면 케이스 캡션과 사진별 캡션을 고칠 수 있고 이 브라우저에 자동 저장돼요. 다른 기기에서도 보려면 <b>💾 수정본 저장</b>으로 캡션이 반영된 파일을 새로 받으세요. 위쪽 장 버튼은 네 파일이 같은 폴더에 있을 때 열려요.</div>
+__SECTIONS__
+</main>
+
+<div class="ov" id="present">
+  <div class="vtop">
+    <span class="sec" id="pSec"></span>
+    <span id="pCount"></span>
+    <button id="pCapBtn" title="캡션 가리기 (C)">캡션</button>
+    <button id="pEditBtn" title="캡션 수정">✏️</button>
+    <button id="pClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div class="pstage" id="pStage">
+    <div class="navz l" id="pL">‹</div>
+    <div class="pgrid" id="pGrid"></div>
+    <div class="navz r" id="pR">›</div>
+  </div>
+  <div class="vcap"><span class="cap" id="pCap"></span></div>
+</div>
+
+<div class="ov" id="zoom">
+  <div class="vtop">
+    <span class="sec" id="zSec"></span>
+    <span id="zCount"></span>
+    <button id="zReset" title="원래 크기 (0)">1:1</button>
+    <button id="zClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div class="zstage" id="zStage">
+    <div class="navz l" id="zL">‹</div>
+    <img id="zImg" alt="">
+    <div class="navz r" id="zR">›</div>
+    <div class="hint" id="zHint">휠·핀치로 확대 · 드래그로 이동 · 더블클릭 2.5배</div>
+  </div>
+  <div class="vcap"><span class="cap" id="zCap"></span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+const KEY='imgcap2:'+__KEY__;
+const $=id=>document.getElementById(id);
+const blocks=[...document.querySelectorAll('.block')];
+const capEls=[...document.querySelectorAll('main .cap')];
+let stored={};try{stored=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+capEls.forEach(c=>{if(stored[c.dataset.k]!=null)c.textContent=stored[c.dataset.k]});
+const capOf=k=>document.querySelector('main .cap[data-k="'+CSS.escape(k)+'"]');
+function persist(){const o={};capEls.forEach(c=>o[c.dataset.k]=c.textContent);try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)}
+
+/* editing */
+let editing=false;
+function setEdit(on){editing=on;document.body.classList.toggle('editing',on);$('btnEdit').classList.toggle('on',on);$('pEditBtn').classList.toggle('on',on);$('btnEdit').textContent=on?'✅ 수정 끝':'✏️ 캡션 수정';
+  capEls.forEach(c=>c.contentEditable=on?'true':'false');$('pCap').contentEditable=on?'true':'false';document.querySelectorAll('#pGrid .pic').forEach(p=>p.contentEditable=on?'true':'false');
+  if(pcur>=0)renderPresent();if(!on)persist()}
+$('btnEdit').onclick=()=>{setEdit(!editing);if(editing)toast('캡션을 눌러서 고치세요')};
+$('pEditBtn').onclick=()=>setEdit(!editing);
+function enterBlur(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.target.blur()}e.stopPropagation()}
+capEls.forEach(c=>{c.addEventListener('input',persist);c.addEventListener('keydown',enterBlur)});
+$('pCap').addEventListener('input',()=>{if(pcur>=0){capOf('b:'+blocks[pcur].dataset.b).textContent=$('pCap').textContent;persist()}});
+$('pCap').addEventListener('keydown',enterBlur);
+
+/* save */
+$('btnSave').onclick=()=>{
+  if(editing)setEdit(false);
+  const clone=document.documentElement.cloneNode(true);
+  clone.querySelectorAll('main .cap').forEach(c=>{c.textContent=capOf(c.dataset.k).textContent;c.removeAttribute('contenteditable')});
+  clone.querySelector('body').className='';
+  clone.querySelectorAll('.ov').forEach(o=>o.classList.remove('open','hidecap'));
+  clone.querySelector('#pGrid').innerHTML='';clone.querySelector('#zImg').removeAttribute('src');clone.querySelector('#zImg').removeAttribute('style');
+  ['pCap','zCap','pSec','zSec','pCount','zCount'].forEach(i=>clone.querySelector('#'+i).textContent='');
+  const html='<!DOCTYPE html>\n'+clone.outerHTML;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download=(decodeURIComponent(location.pathname.split('/').pop())||document.title.replace(/\s+/g,'_')+'.html');document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);toast('캡션이 반영된 HTML을 저장했어요');
+};
+
+/* presentation: one block per page */
+let pcur=-1;
+function layout(n,W,H,ratios){let best=null;
+  for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cw=(W-(c-1)*8)/c,ch=(H-(r-1)*8)/r;let area=0;
+    ratios.forEach(a=>{const w=Math.min(cw,ch*a);area+=w*(w/a)});if(!best||area>best.area)best={c,r,area}}return best}
+function renderPresent(){const b=blocks[pcur];const figs=[...b.querySelectorAll('figure')];const g=$('pGrid');g.innerHTML='';
+  const ratios=figs.map(f=>(+f.dataset.w||4)/(+f.dataset.h||3));
+  const hasPic=figs.some(f=>f.querySelector('.icap').textContent.trim());
+  const L=layout(figs.length,g.clientWidth||innerWidth-20,(g.clientHeight||innerHeight-140)-(hasPic?22*Math.ceil(figs.length/2):0),ratios);
+  g.style.gridTemplateColumns='repeat('+L.c+',minmax(0,1fr))';g.style.gridTemplateRows='repeat('+L.r+',minmax(0,1fr))';
+  figs.forEach((f,i)=>{const cell=document.createElement('div');cell.className='pcell';
+    const pi=document.createElement('div');pi.className='pi';const im=document.createElement('img');im.src=f.querySelector('img').src;pi.appendChild(im);
+    pi.onclick=()=>openZoom(b,i);cell.appendChild(pi);
+    const pc=document.createElement('div');pc.className='pic';pc.textContent=f.querySelector('.icap').textContent;
+    if(editing){pc.contentEditable='true';if(!pc.textContent)pc.style.display='block';pc.dataset.ph='1'}
+    pc.addEventListener('input',()=>{f.querySelector('.icap').textContent=pc.textContent;persist()});pc.addEventListener('keydown',enterBlur);
+    cell.appendChild(pc);g.appendChild(cell)});
+  $('pCap').textContent=b.querySelector('.bcap').textContent;
+  $('pSec').textContent=b.closest('section').dataset.title;$('pCount').textContent=(pcur+1)+' / '+blocks.length}
+function present(i){pcur=Math.max(0,Math.min(blocks.length-1,i));$('present').classList.add('open');document.body.style.overflow='hidden';renderPresent();
+  if(document.documentElement.requestFullscreen&&!document.fullscreenElement){document.documentElement.requestFullscreen().catch(()=>{})}}
+function closePresent(){$('present').classList.remove('open');document.body.style.overflow='';const b=blocks[pcur];pcur=-1;
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(b)b.scrollIntoView({block:'center'})}
+const pnext=()=>{if(pcur<blocks.length-1){pcur++;renderPresent()}},pprev=()=>{if(pcur>0){pcur--;renderPresent()}};
+$('btnPresent').onclick=()=>present(0);
+document.querySelectorAll('[data-present]').forEach(b=>b.onclick=()=>present(blocks.indexOf(document.querySelector('.block[data-b="'+b.dataset.present+'"]'))));
+$('pClose').onclick=closePresent;$('pL').onclick=pprev;$('pR').onclick=pnext;
+$('pCapBtn').onclick=()=>{$('present').classList.toggle('hidecap');$('zoom').classList.toggle('hidecap',$('present').classList.contains('hidecap'));$('pCapBtn').classList.toggle('on',$('present').classList.contains('hidecap'))};
+/* swipe in presentation */
+{let sx=null,sy=0,st=0;const ps=$('pStage');
+ ps.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now()});
+ ps.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3&&Date.now()-st<700){dx<0?pnext():pprev()}sx=null})}
+
+/* zoom viewer */
+let zlist=[],zcur=-1,zblock=null,s=1,tx=0,ty=0,bw=0,bh=0;const zs=$('zStage'),zi=$('zImg');
+function fit(){const W=zs.clientWidth,H=zs.clientHeight,nw=zi.naturalWidth||1,nh=zi.naturalHeight||1;const r=Math.min(W/nw,H/nh);bw=nw*r;bh=nh*r;zi.style.width=bw+'px';zi.style.height=bh+'px'}
+function apply(){zi.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;zs.classList.toggle('zoomed',s>1.01)}
+function reset(){fit();s=1;tx=(zs.clientWidth-bw)/2;ty=(zs.clientHeight-bh)/2;apply()}
+function clamp(){const W=zs.clientWidth,H=zs.clientHeight,w=bw*s,h=bh*s;tx=w<=W?(W-w)/2:Math.min(0,Math.max(W-w,tx));ty=h<=H?(H-h)/2:Math.min(0,Math.max(H-h,ty))}
+function zoomAt(ns,cx,cy){ns=Math.min(10,Math.max(1,ns));const r=zs.getBoundingClientRect();const px=cx-r.left,py=cy-r.top;tx=px-(px-tx)*(ns/s);ty=py-(py-ty)*(ns/s);s=ns;clamp();apply()}
+function zshow(i){if(i<0||i>=zlist.length)return;zcur=i;const f=zlist[i];zi.onload=reset;zi.src=f.querySelector('img').src;if(zi.complete)reset();
+  const ic=f.querySelector('.icap').textContent.trim(),bc=zblock.querySelector('.bcap').textContent;$('zCap').textContent=ic?ic+'\n'+bc:bc;
+  $('zSec').textContent=zblock.closest('section').dataset.title;$('zCount').textContent=(i+1)+' / '+zlist.length}
+function openZoom(block,i){zblock=block;zlist=[...block.querySelectorAll('figure')];$('zoom').classList.toggle('one',zlist.length<2);$('zoom').classList.add('open');document.body.style.overflow='hidden';
+  zshow(i);$('zHint').style.opacity=1;setTimeout(()=>$('zHint').style.opacity=0,2500)}
+function closeZoom(){$('zoom').classList.remove('open');zcur=-1;if(pcur<0)document.body.style.overflow=''}
+document.querySelectorAll('.block').forEach(b=>b.querySelectorAll('figure').forEach((f,i)=>f.querySelector('.imgwrap').onclick=()=>openZoom(b,i)));
+$('zClose').onclick=closeZoom;$('zReset').onclick=reset;$('zL').onclick=e=>{e.stopPropagation();zshow(zcur-1)};$('zR').onclick=e=>{e.stopPropagation();zshow(zcur+1)};
+zs.addEventListener('wheel',e=>{e.preventDefault();zoomAt(s*Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
+const pts=new Map();let start=null,pinch=null,lastTap=0,moved=false;
+zs.addEventListener('pointerdown',e=>{if(e.target.classList.contains('navz'))return;zs.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+  if(pts.size===1)start={x:e.clientX,y:e.clientY,tx,ty,t:Date.now()};
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s}}});
+zs.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2&&pinch){const [a,b]=[...pts.values()];zoomAt(pinch.s*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2);moved=true;return}
+  if(pts.size===1&&start){const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;if(s>1.01){tx=start.tx+dx;ty=start.ty+dy;clamp();apply()}}});
+function up(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+  if(pts.size===0&&start){const dx=e.clientX-start.x,dy=e.clientY-start.y,dt=Date.now()-start.t;
+    if(s<=1.01&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3&&dt<700){dx<0?zshow(zcur+1):zshow(zcur-1)}
+    else if(!moved){const now=Date.now();if(now-lastTap<300){s>1.01?reset():zoomAt(2.5,e.clientX,e.clientY);lastTap=0}else lastTap=now}
+    start=null}}
+zs.addEventListener('pointerup',up);zs.addEventListener('pointercancel',up);
+
+/* keys & resize */
+document.addEventListener('keydown',e=>{const t=document.activeElement;if(t&&t.isContentEditable)return;
+  if(zcur>=0){if(e.key==='Escape')closeZoom();else if(e.key==='ArrowRight')zshow(zcur+1);else if(e.key==='ArrowLeft')zshow(zcur-1);
+    else if(e.key==='+'||e.key==='=')zoomAt(s*1.4,innerWidth/2,innerHeight/2);else if(e.key==='-')zoomAt(s/1.4,innerWidth/2,innerHeight/2);else if(e.key==='0')reset();else if(e.key==='c'||e.key==='C')$('pCapBtn').click();return}
+  if(pcur>=0){if(e.key==='Escape')closePresent();else if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();pnext()}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();pprev()}else if(e.key==='c'||e.key==='C')$('pCapBtn').click()}});
+window.addEventListener('resize',()=>{if(zcur>=0)reset();if(pcur>=0)renderPresent()});
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>{if(zcur>=0)reset();if(pcur>=0)renderPresent()},80));
+})();
+</script>
+</body>
+</html>
