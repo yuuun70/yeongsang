@@ -69,7 +69,7 @@ window.GDrive = (function () {
       google.accounts.oauth2.initTokenClient({
         client_id: CLIENT_ID, scope: SCOPE,
         callback: r => { if (r.error) { lastErr = r.error; return; } setTok(r.access_token, +r.expires_in || 3600); onDone && onDone(); },
-        error_callback: () => go(ls.get(WAS) ? '' : 'consent')
+        error_callback: e => { if (e && e.type === 'popup_failed_to_open') go(ls.get(WAS) ? '' : 'consent'); }   // 창을 직접 닫은 경우엔 그대로 둠
       }).requestAccessToken({ prompt: ls.get(WAS) ? '' : 'consent' });
     } else go(ls.get(WAS) ? '' : 'consent');
   }
@@ -116,7 +116,9 @@ window.GDrive = (function () {
       method: id ? 'PATCH' : 'POST', body: JSON.stringify(meta),
       headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': blob.type || 'application/octet-stream', 'X-Upload-Content-Length': String(blob.size) }
     });
-    const loc = init.headers.get('Location'); if (!loc) throw new Error('드라이브 올리기 주소를 못 받았어요');
+    const upId = init.headers.get('X-GUploader-UploadID');   // 브라우저가 Location 을 못 읽는 경우 대비
+    const loc = init.headers.get('Location') || (upId && `${UP}/files${id ? '/' + id : ''}?uploadType=resumable&upload_id=${encodeURIComponent(upId)}`);
+    if (!loc) throw new Error('드라이브 올리기 주소를 못 받았어요');
     return new Promise((res, rej) => {
       const x = new XMLHttpRequest(); x.open('PUT', loc);
       x.upload.onprogress = e => onProg && onProg(e.loaded, blob.size);
