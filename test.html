@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="연동시험">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="test.webmanifest">
+<title>영상사진모음 연동 시험</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;margin:0;padding:max(16px,env(safe-area-inset-top)) 16px 40px;background:#faf8f4;color:#222;line-height:1.5}
+h1{font-size:20px;margin:0 0 4px} .muted{color:#777;font-size:13px}
+button{font-size:16px;padding:10px 14px;margin:4px 4px 4px 0;border-radius:10px;border:1px solid #ccc;background:#fff}
+button.primary{background:#2b6cb0;color:#fff;border-color:#2b6cb0}
+input{font-size:14px;width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #ccc}
+.card{background:#fff;border:1px solid #e5e0d6;border-radius:12px;padding:12px;margin:12px 0}
+#log{white-space:pre-wrap;font-size:13px;background:#222;color:#cfe;padding:10px;border-radius:10px;min-height:120px}
+</style>
+</head>
+<body>
+<h1>🩻 연동 시험</h1>
+<div class="muted" id="env"></div>
+
+<div class="card" id="cidCard">
+  <b>구글 클라이언트 ID</b> (한 번만 넣으면 기억해요)
+  <input id="cid" placeholder="....apps.googleusercontent.com">
+  <button id="saveCid">저장</button>
+</div>
+
+<div class="card">
+  <b>1. 로그인</b><br>
+  <button class="primary" id="popup">A. 팝업으로 로그인</button>
+  <button class="primary" id="redirect">B. 페이지 이동으로 로그인</button><br>
+  <button id="silent">다시 연결 (조용히, B방식)</button>
+  <div id="tok" class="muted"></div>
+</div>
+
+<div class="card">
+  <b>2. 드라이브 숨은 공간</b><br>
+  <button id="write">시험 글 저장</button>
+  <button id="read">읽기</button>
+</div>
+
+<div class="card">
+  <b>3. 기기 저장 공간</b><br>
+  <button id="store">확인</button>
+</div>
+
+<div id="log"></div>
+
+<script>
+const SCOPE='https://www.googleapis.com/auth/drive.appdata';
+const $=id=>document.getElementById(id);
+const log=(...a)=>{$('log').textContent=new Date().toLocaleTimeString()+'  '+a.join(' ')+'\n'+$('log').textContent};
+const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+$('env').textContent=(standalone?'홈 화면 앱으로 열림':'브라우저로 열림')+' · '+navigator.userAgent.replace(/.*?\((.*?)\).*/,'$1');
+let cid=localStorage.getItem('yeongsang:cid')||'';$('cid').value=cid;
+$('saveCid').onclick=()=>{cid=$('cid').value.trim();localStorage.setItem('yeongsang:cid',cid);log('클라이언트 ID 저장')};
+let token=JSON.parse(localStorage.getItem('yeongsang:tok')||'null');
+function setToken(t,exp,how){token={t,exp:Date.now()+exp*1000,how};localStorage.setItem('yeongsang:tok',JSON.stringify(token));showTok()}
+function showTok(){$('tok').textContent=token?(`연결됨 (${token.how}) · 남은 시간 ${Math.round((token.exp-Date.now())/60000)}분`):'연결 안 됨'}
+showTok();setInterval(showTok,30000);
+
+// B: 페이지 이동 방식 — 돌아오면 주소의 #access_token 을 읽음
+const here=location.origin+location.pathname;
+if(location.hash.includes('access_token')){
+  const p=new URLSearchParams(location.hash.slice(1));
+  if(p.get('state')===sessionStorage.getItem('yeongsang:state')||p.get('state')===localStorage.getItem('yeongsang:state')){setToken(p.get('access_token'),+p.get('expires_in'),'B 이동');log('✅ B 방식 로그인 성공')}
+  else log('⚠︎ state 불일치');
+  history.replaceState(null,'',here);
+}else if(location.hash.includes('error')){log('⚠︎ B 방식 오류: '+decodeURIComponent(location.hash));history.replaceState(null,'',here)}
+function go(prompt){
+  if(!cid)return log('먼저 클라이언트 ID를 넣어 주세요');
+  const st=Math.random().toString(36).slice(2);sessionStorage.setItem('yeongsang:state',st);localStorage.setItem('yeongsang:state',st);
+  const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  Object.entries({client_id:cid,redirect_uri:here,response_type:'token',scope:SCOPE,state:st,include_granted_scopes:'true',prompt}).forEach(([k,v])=>u.searchParams.set(k,v));
+  location.href=u;
+}
+$('redirect').onclick=()=>go('consent');
+$('silent').onclick=()=>go('none');
+
+// A: 팝업 방식 (Google Identity Services)
+$('popup').onclick=()=>{
+  if(!cid)return log('먼저 클라이언트 ID를 넣어 주세요');
+  const run=()=>google.accounts.oauth2.initTokenClient({client_id:cid,scope:SCOPE,callback:r=>{if(r.error)log('⚠︎ A 오류: '+r.error);else{setToken(r.access_token,+r.expires_in,'A 팝업');log('✅ A 방식 로그인 성공')}},error_callback:e=>log('⚠︎ A 팝업 문제: '+(e.type||JSON.stringify(e)))}).requestAccessToken();
+  if(window.google?.accounts)return run();
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=run;s.onerror=()=>log('⚠︎ 구글 스크립트를 못 불러왔어요');document.head.append(s);
+};
+
+async function api(url,opt={}){
+  if(!token||token.exp<Date.now())throw new Error('로그인이 필요해요(시간 만료)');
+  const r=await fetch(url,{...opt,headers:{Authorization:'Bearer '+token.t,...(opt.headers||{})}});
+  if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,200));return r;
+}
+async function findFile(name){const q=encodeURIComponent(`name='${name}'`);return (await (await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime,size)`)).json()).files[0]}
+$('write').onclick=async()=>{try{
+  const body=JSON.stringify({msg:'안녕하세요 🩻',from:standalone?'홈화면앱':'브라우저',t:new Date().toISOString()});
+  const f=await findFile('test.json');const meta=f?{}:{name:'test.json',parents:['appDataFolder']};
+  const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify(meta)],{type:'application/json'}));fd.append('file',new Blob([body],{type:'application/json'}));
+  await api(`https://www.googleapis.com/upload/drive/v3/files${f?'/'+f.id:''}?uploadType=multipart`,{method:f?'PATCH':'POST',body:fd});
+  log('✅ 저장했어요: '+body)}catch(e){log('⚠︎ 저장 실패: '+e.message)}};
+$('read').onclick=async()=>{try{const f=await findFile('test.json');if(!f)return log('아직 저장된 글이 없어요');
+  log('✅ 읽었어요: '+await (await api(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).text())}catch(e){log('⚠︎ 읽기 실패: '+e.message)}};
+$('store').onclick=async()=>{try{const p=navigator.storage.persist?await navigator.storage.persist():'모름';const e=await navigator.storage.estimate();
+  log(`기기 저장 공간: 쓸 수 있는 양 약 ${(e.quota/1e9).toFixed(1)}GB, 사용 ${(e.usage/1e6).toFixed(1)}MB, 지워지지 않게 보호: ${p}`)}catch(e){log('⚠︎ '+e.message)}};
+</script>
+</body>
+</html>
