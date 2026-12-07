@@ -56,7 +56,7 @@ const $=id=>document.getElementById(id);
 const log=(...a)=>{$('log').textContent=new Date().toLocaleTimeString()+'  '+a.join(' ')+'\n'+$('log').textContent};
 const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 $('env').textContent=(standalone?'홈 화면 앱으로 열림':'브라우저로 열림')+' · '+navigator.userAgent.replace(/.*?\((.*?)\).*/,'$1');
-let cid=localStorage.getItem('yeongsang:cid')||'';$('cid').value=cid;
+let cid=localStorage.getItem('yeongsang:cid')||'784740513284-ukm00obkutdtl2cuan8be29b0tu5kvab.apps.googleusercontent.com';$('cid').value=cid;
 $('saveCid').onclick=()=>{cid=$('cid').value.trim();localStorage.setItem('yeongsang:cid',cid);log('클라이언트 ID 저장')};
 let token=JSON.parse(localStorage.getItem('yeongsang:tok')||'null');
 function setToken(t,exp,how){token={t,exp:Date.now()+exp*1000,how};localStorage.setItem('yeongsang:tok',JSON.stringify(token));showTok()}
