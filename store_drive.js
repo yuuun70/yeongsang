@@ -104,7 +104,7 @@ window.Store = (function () {
       try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 받은 사진을 기기가 지우지 않게
       lib = await kvGet('lib') || null;
       caps = await kvGet('caps') || {}; GDrive.merge(caps, pending);
-      await GDrive.silentIfNeeded();                     // 시간이 지났으면 잠깐 구글에 다녀옴 (인터넷 될 때만)
+      await GDrive.silentIfNeeded(15 * 60000);                     // 시간이 지났으면 잠깐 구글에 다녀옴 (인터넷 될 때만)
       if (GDrive.valid()) { try { await refreshLibrary(); } catch (e) { if (!lib) throw e; } }
       else GDrive.prepare();
       if (!lib) throw needConnect();

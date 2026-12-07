@@ -266,4 +266,10 @@ document.addEventListener('keydown',e=>{const t=document.activeElement;if(t&&t.i
 window.addEventListener('resize',()=>{if(zcur>=0)reset();if(pcur>=0)renderPresent()});
 document.addEventListener('fullscreenchange',()=>setTimeout(()=>{if(zcur>=0)reset();if(pcur>=0)renderPresent()},80));
 if(location.hash){const t=document.querySelector(location.hash);if(t)t.scrollIntoView()}
+/* 구글에 잠깐 다녀왔으면 보던 위치로 */
+{const y=GDrive.takeScroll();if(y)setTimeout(()=>window.scrollTo(0,y),50)}
+/* 앱으로 돌아왔을 때 구글 출입증(1시간)이 끝났으면 저절로 다시 받아 옴 — 프레젠테이션·확대·수정 중엔 안 함 */
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible'||pcur>=0||zcur>=0||editing||GDrive.valid()||!GDrive.wasConnected())return;
+  await Store.flushNow();GDrive.silentIfNeeded();});
 })();

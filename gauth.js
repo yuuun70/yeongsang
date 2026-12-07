@@ -5,14 +5,18 @@
 window.GDrive = (function () {
   const CLIENT_ID = '784740513284-ukm00obkutdtl2cuan8be29b0tu5kvab.apps.googleusercontent.com';
   const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-  const TK = 'yeongsang:gtok', WAS = 'yeongsang:gconnected', TRY = 'yeongsang:gsilent', ST = 'yeongsang:gstate';
+  const TK = 'yeongsang:gtok', HINT = 'yeongsang:ghint', WAS = 'yeongsang:gconnected', TRY = 'yeongsang:gsilent', ST = 'yeongsang:gstate';
   const API = 'https://www.googleapis.com/drive/v3', UP = 'https://www.googleapis.com/upload/drive/v3';
   const ls = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} }, del(k) { try { localStorage.removeItem(k) } catch (e) {} } };
   let tok = null; try { tok = JSON.parse(ls.get(TK) || 'null') } catch (e) {}
-  let needConnect = false, lastErr = '';
+  let needConnect = false, lastErr = '', returnY = 0;
   const redirectURI = location.origin + location.pathname;
 
-  function setTok(t, sec) { tok = { t, exp: Date.now() + sec * 1000 }; ls.set(TK, JSON.stringify(tok)); ls.set(WAS, '1'); ls.del(TRY); needConnect = false; }
+  function setTok(t, sec) { tok = { t, exp: Date.now() + sec * 1000 }; ls.set(TK, JSON.stringify(tok)); ls.set(WAS, '1'); ls.del(TRY); needConnect = false;
+    // 어느 계정인지 기억 → 다음 조용한 연결 때 구글이 계정을 묻지 않게 (구글에만 보냄)
+    fetch(API + '/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + t } }).then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.user && j.user.emailAddress) ls.set(HINT, j.user.emailAddress); }).catch(() => {});
+  }
   const valid = () => !!(tok && tok.exp > Date.now() + 60000);
 
   /* 페이지 이동 방식에서 돌아왔을 때 주소의 #access_token 읽기 */
@@ -27,14 +31,16 @@ window.GDrive = (function () {
       else { needConnect = true; lastErr = p.get('error') || ''; }
     }
     history.replaceState(null, '', location.pathname + (saved.back || ''));
+    returnY = +saved.y || 0;
   }
 
   function go(prompt) {
     const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    ls.set(ST, JSON.stringify({ state, back: location.search }));
+    ls.set(ST, JSON.stringify({ state, back: location.search, y: Math.round(window.scrollY || 0) }));
     const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     const q = { client_id: CLIENT_ID, redirect_uri: redirectURI, response_type: 'token', scope: SCOPE, state, include_granted_scopes: 'true' };
     if (prompt) q.prompt = prompt;
+    if (ls.get(HINT)) q.login_hint = ls.get(HINT);
     Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
     location.replace(u.toString());
     return new Promise(() => {});   // 페이지가 넘어가므로 끝나지 않음
@@ -49,8 +55,10 @@ window.GDrive = (function () {
   }
 
   /* 앱을 열 때: 연결한 적 있는데 토큰이 끝났으면 조용히 다시 연결 (3분 안에 이미 시도했으면 건너뜀 → 무한 반복 방지) */
-  async function silentIfNeeded() {
-    if (valid() || needConnect || !ls.get(WAS)) return false;
+  /* soonMs: 출입증이 이 시간 안에 끝날 예정이어도 미리 바꿈 (앱을 열 때 15분) */
+  async function silentIfNeeded(soonMs = 0) {
+    if (!ls.get(WAS) || needConnect) return false;
+    if (tok && tok.exp > Date.now() + Math.max(60000, soonMs)) return false;
     const last = +ls.get(TRY) || 0;
     if (Date.now() - last < 180000) { needConnect = true; return false; }
     if (!(await online())) return false;
@@ -67,7 +75,7 @@ window.GDrive = (function () {
   function connect(onDone) {
     if (window.google && google.accounts && google.accounts.oauth2) {
       google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID, scope: SCOPE,
+        client_id: CLIENT_ID, scope: SCOPE, login_hint: ls.get(HINT) || undefined,
         callback: r => { if (r.error) { lastErr = r.error; return; } setTok(r.access_token, +r.expires_in || 3600); onDone && onDone(); },
         error_callback: e => { if (e && e.type === 'popup_failed_to_open') go(ls.get(WAS) ? '' : 'consent'); }   // 창을 직접 닫은 경우엔 그대로 둠
       }).requestAccessToken({ prompt: ls.get(WAS) ? '' : 'consent' });
@@ -141,6 +149,6 @@ window.GDrive = (function () {
 
   return {
     handleReturn, silentIfNeeded, prepare, connect, valid, online, list, getText, getBlob, put, del, syncCaptions, merge,
-    wasConnected: () => !!ls.get(WAS), needsConnect: () => needConnect || (!valid() && !!ls.get(WAS)), lastError: () => lastErr
+    wasConnected: () => !!ls.get(WAS), takeScroll: () => { const y = returnY; returnY = 0; return y; }, needsConnect: () => needConnect || (!valid() && !!ls.get(WAS)), lastError: () => lastErr
   };
 })();
