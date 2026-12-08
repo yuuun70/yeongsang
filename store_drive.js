@@ -4,7 +4,7 @@
    - 캡션: 기기에 먼저 저장, 연결돼 있으면 드라이브와 합침 (늦게 고친 쪽이 이김) */
 window.Store = (function () {
   const PENDING = 'yeongsang:pending';
-  let caps = {}, pending = {}, lib = null, cur = null, curBlob = null, urls = {};
+  let caps = {}, pending = {}, lib = null, packs = {}, urls = {}, synced = false;   // packs: 장id → {blob, idx(파일→위치)}
   try { pending = JSON.parse(localStorage.getItem(PENDING) || '{}') } catch (e) {}
   let statusCb = () => {}, cloudCb = () => {}, remoteCb = () => {}, timer = null;
   let cloud = { state: 'off' };
@@ -112,17 +112,23 @@ window.Store = (function () {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
       return lib;
     },
-    /* 보려는 장의 사진 묶음 준비 (없으면 받기) */
+    /* 보려는 장의 사진 묶음 준비 (없으면 받기) — 퀴즈에서는 여러 장을 함께 열어 둠 */
     async ensureChapter(cid, onProg) {
-      cur = lib.chapters.find(c => c.id === cid);
-      curBlob = await packGet(cur.pack.hash) || await download(cur, onProg);
-      setTimeout(() => sync().then(background), 1200);
+      if (!packs[cid]) {
+        const c = lib.chapters.find(c => c.id === cid);
+        if (!c) throw new Error('장을 찾지 못했어요: ' + cid);
+        const blob = await packGet(c.pack.hash) || await download(c, onProg);
+        const idx = {};
+        for (const s of c.sections) for (const b of s.blocks) for (const im of b.images) idx[im.file] = im;
+        packs[cid] = { blob, idx };
+      }
+      if (!synced) { synced = true; setTimeout(() => sync().then(background), 1200); }
     },
     imgURL(cid, file) {
-      if (urls[file]) return urls[file];
-      for (const s of cur.sections) for (const b of s.blocks) for (const im of b.images)
-        if (im.file === file) return urls[file] = URL.createObjectURL(curBlob.slice(im.o, im.o + im.n, im.mime));
-      return '';
+      const k = cid + '|' + file;
+      if (urls[k]) return urls[k];
+      const p = packs[cid], im = p && p.idx[file];
+      return im ? urls[k] = URL.createObjectURL(p.blob.slice(im.o, im.o + im.n, im.mime)) : '';
     },
     caption(cid, key) { const v = caps[cid + '|' + key]; return v ? v.text : null; },
     setCaption(cid, key, text) {

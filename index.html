@@ -102,6 +102,39 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 .chlist{columns:2;column-gap:16px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
 .exstat{font-size:13px;color:var(--muted);margin:10px 0;min-height:18px;line-height:1.5}
 .panel .row{display:flex;gap:8px;justify-content:flex-end}
+/* 앱 추가: 🎯 퀴즈 */
+.panel .nrow{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:12px 0 2px}
+.panel .nrow label{cursor:pointer}
+#exam{z-index:105;touch-action:manipulation}
+#exam [hidden]{display:none!important}
+#exam .vtop .sec{color:#eee;font-weight:600}
+.estage{position:relative;flex:1;min-height:0;overflow:hidden;padding:4px 10px}
+.echoices{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 0;max-width:960px;margin:0 auto;width:100%}
+@media (max-width:640px){.echoices{grid-template-columns:1fr;gap:6px}}
+.echoices button{background:#1c1c1c;color:#eee;-webkit-text-fill-color:#eee;border:1px solid #3a3a3a;border-radius:12px;padding:10px 12px;font-size:15px;text-align:left;white-space:normal;line-height:1.35;opacity:1}
+@media (max-width:640px){.echoices button{padding:8px 11px;font-size:14px}}
+.echoices button .n{color:#8a8a8a;-webkit-text-fill-color:#8a8a8a;margin-right:7px;font-weight:700}
+@media (hover:hover){.echoices button:not(:disabled):hover{background:#262626;border-color:#5a5a5a}}
+.echoices button.right{background:#1d4a2a;border-color:#45a35e}
+.echoices button.wrong{background:#561e1e;border-color:#c25050}
+.echoices button:disabled{cursor:default}
+.efoot{display:flex;gap:10px;align-items:center;padding:8px 14px calc(env(safe-area-inset-bottom) + 12px);max-width:960px;margin:0 auto;width:100%;min-height:52px}
+.efb{flex:1;font-size:14px;line-height:1.45;color:#ddd;white-space:pre-wrap;max-height:20vh;overflow:auto}
+.efb .ok{color:#6fd48b;font-weight:700}.efb .ng{color:#f08a8a;font-weight:700}
+.efb .ch{color:#9a9a9a}
+#eNext{background:#f2efe8;color:#111;border-color:#f2efe8;font-weight:700;padding:9px 16px}
+.eres{position:absolute;inset:0;overflow:auto;padding:14px 16px 30px;color:#eee}
+.eres h3{font-size:24px;margin:6px 0 4px;text-align:center}
+.eres .sub{text-align:center;color:#aaa;font-size:14px;margin-bottom:12px}
+.eres .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.eres .btns button{background:#222;color:#eee;border-color:#444}
+.eres .btns button.primary{background:#f2efe8;color:#111;border-color:#f2efe8;font-weight:700}
+.eres .wl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-width:960px;margin:0 auto}
+.eres .wi{background:#181818;border:1px solid #333;border-radius:12px;overflow:hidden;cursor:zoom-in}
+.eres .wi .th{background:#000;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.eres .wi img{max-width:100%;max-height:100%;object-fit:contain}
+.eres .wi .tx{padding:8px 10px;font-size:13px;line-height:1.45}
+.eres .wi .tx .a{color:#6fd48b}.eres .wi .tx .m{color:#f08a8a}.eres .wi .tx .c{color:#999}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -118,6 +151,7 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
     <span id="syncDot"></span>
     <button id="btnCloud" title="구글 드라이브 연동">☁️</button>
     <button class="primary" id="btnPresent">▶ 프레젠테이션</button>
+    <button id="btnExam" title="케이스를 섞어서 질환명 맞히기 퀴즈">🎯 퀴즈</button>
     <button id="btnQuiz" title="캡션·질환명 흐리게 (Q)">🙈 답 가리기</button>
     <button id="btnEdit">✏️ 캡션 수정</button>
     <button id="btnSave">💾 수정본 저장</button>
@@ -162,6 +196,31 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
   </div>
   <div class="vcap"><span class="cap qz" id="zCap"></span></div>
 </div>
+<div class="ov" id="exam">
+  <div class="vtop">
+    <span class="sec" id="eTop"></span>
+    <span id="eScore"></span>
+    <button id="eClose" title="퀴즈 끝내기 (Esc)">✕</button>
+  </div>
+  <div class="estage" id="eStage"><div class="pgrid" id="eGrid"></div></div>
+  <div class="echoices" id="eChoices"></div>
+  <div class="efoot" id="eFoot"><div class="efb" id="eFb">사진을 보고 질환을 고르세요 (사진을 누르면 확대)</div><button id="eNext" hidden>다음 ›</button></div>
+</div>
+<div class="panelbg" id="examPanel" hidden>
+  <div class="panel">
+    <h3>🎯 퀴즈 — 사진 보고 질환 맞히기</h3>
+    <div class="notice" style="margin:0 0 6px">케이스를 무작위로 섞어서 한 문제씩 내요. 문제마다 그 케이스의 사진이 모두 함께 나오고, 보기 4개 중 질환을 고르면 돼요. 장을 여러 개 고르면 서로 섞여서 나와요.</div>
+    <div class="chs"><span>문제 낼 장</span> <button id="emAll">모두</button> <button id="emThis">이 장만</button></div>
+    <div class="chlist" id="emList"></div>
+    <div class="nrow"><span style="color:var(--muted)">문제 수</span>
+      <label><input type="radio" name="emN" value="10"> 10문제</label>
+      <label><input type="radio" name="emN" value="20" checked> 20문제</label>
+      <label><input type="radio" name="emN" value="all"> 전부 <span id="emAllN"></span></label>
+    </div>
+    <div class="exstat" id="emStat"></div>
+    <div class="row"><button id="emClose">닫기</button><button class="primary" id="emGo">퀴즈 시작</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="panelbg" id="expPanel" hidden>
   <div class="panel">
@@ -179,6 +238,6 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 <script src="gauth.js"></script>
 <script src="store_drive.js"></script>
 <script src="app.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261207-174747");</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261208-134111");</script>
 </body>
 </html>
