@@ -7,7 +7,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');cle
 
 /* ---------- 1. 라이브러리 불러오기 ---------- */
 const IS_DRIVE = Store.kind === 'drive';
-if (IS_DRIVE) { $('btnExport').hidden = true; $('btnImport').hidden = true; }
+if (IS_DRIVE) { $('btnExport').hidden = true; $('btnImport').hidden = true; $('btnShare').hidden = true; }
 function showConnect(msg) {
   const L = $('loading'); L.innerHTML = '';
   const b = el('button', 'primary', '☁️ 구글 계정으로 연결'); b.onclick = () => Store.connect();
@@ -17,6 +17,13 @@ let lib;
 try { lib = await Store.init(); }
 catch (e) {
   if (e.needConnect) return showConnect();
+  if (e.needShared) {   /* 친구: 공유받은 사진 폴더를 읽을 권한 받기 */
+    const L = $('loading'); L.innerHTML = '';
+    const b = el('button', 'primary', '📂 공유받은 사진 열기'); b.onclick = () => Store.connectShared();
+    L.append(el('div', null, '공유받은 사진을 보려면, 구글 드라이브의 공유 파일을 읽는 권한을 한 번 허락해 주세요.'), el('br'),
+      el('small', null, '"Google에서 확인하지 않은 앱" 화면이 나오면 [고급] → [이동]을 누르세요. 캡션을 고치면 내 드라이브에만 저장돼요.'), el('br'), el('br'), b);
+    return;
+  }
   $('loading').innerHTML = '';
   if (IS_DRIVE) $('loading').append('사진 모음을 열 수 없어요. ', el('br'), el('small', null, e.message || String(e)));
   else $('loading').append('라이브러리를 열 수 없어요. ', el('b', null, 'tools/serve.py'), ' 서버가 켜져 있는지 확인해 주세요.', el('br'), el('small', null, String(e)));
@@ -287,6 +294,26 @@ const Exam=(()=>{
   };
 })();
 
+/* 👥 공유 (Mac): 공유 폴더를 볼 수 있는 사람 관리 */
+{
+  const P=$('shPanel'),L=$('shList'),st=t=>$('shStat').textContent=t;
+  async function load(){L.innerHTML='';
+    if(!GDrive.valid()){L.append(el('div','none','먼저 위쪽 ☁️ 버튼으로 구글에 연결해 주세요.'));return}
+    st('불러오는 중…');
+    try{const ps=await Store.shareList();st('');
+      if(!ps.length)L.append(el('div','none','아직 공유한 사람이 없어요.'));
+      ps.forEach(p=>{const it=el('div','it'),b=el('button',null,'빼기');it.append(el('span',null,p.emailAddress||p.displayName||p.type),el('small',null,p.role==='reader'?'보기 전용':p.role));
+        b.onclick=async()=>{b.disabled=true;st('빼는 중…');try{await Store.shareRemove(p.id);await load();st('공유를 뺐어요')}catch(e){st('⚠︎ '+e.message);b.disabled=false}};it.append(b);L.append(it)});
+    }catch(e){st('⚠︎ '+(e.auth?'구글 연결이 필요해요 (☁️ 다시 연결)':e.message))}}
+  $('btnShare').onclick=()=>{if(editing)setEdit(false);st('');P.hidden=false;load()};
+  $('shClose').onclick=()=>P.hidden=true;P.addEventListener('click',e=>{if(e.target===P)P.hidden=true});
+  $('shAdd').onclick=async()=>{const m=$('shEmail').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){st('이메일 주소를 확인해 주세요');return}
+    if(!GDrive.valid()){st('먼저 ☁️ 구글에 연결해 주세요');return}
+    $('shAdd').disabled=true;st('공유하는 중…');
+    try{await Store.shareAdd(m);$('shEmail').value='';await load();st('✅ '+m+' 에게 보기 전용으로 공유했어요')}catch(e){st('⚠︎ 공유하지 못했어요: '+e.message)}finally{$('shAdd').disabled=false}};
+  $('shEmail').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')$('shAdd').click()});
+}
+
 /* presentation: one block per page */
 let pcur=-1;
 function layout(n,W,H,ratios){let best=null;
@@ -356,6 +383,7 @@ document.addEventListener('keydown',e=>{const t=document.activeElement;if(t&&t.i
   if(e.metaKey||e.ctrlKey||e.altKey)return;
   if(!$('expPanel').hidden){if(e.key==='Escape')$('expPanel').hidden=true;return}
   if(Exam.panelOpen()){if(e.key==='Escape')Exam.closePanel();return}
+  if(!$('shPanel').hidden){if(e.key==='Escape')$('shPanel').hidden=true;return}
   if(zcur>=0){if(e.key==='Escape')closeZoom();else if(e.key==='ArrowRight')zshow(zcur+1);else if(e.key==='ArrowLeft')zshow(zcur-1);
     else if(e.key==='+'||e.key==='=')zoomAt(s*1.4,innerWidth/2,innerHeight/2);else if(e.key==='-')zoomAt(s/1.4,innerWidth/2,innerHeight/2);else if(e.key==='0')reset();else if(e.key==='c'||e.key==='C')$('pCapBtn').click();
     else if(e.key==='q'||e.key==='Q')$('btnQuiz').click();return}

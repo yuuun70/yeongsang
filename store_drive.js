@@ -31,12 +31,23 @@ window.Store = (function () {
 
   const needConnect = () => { const e = new Error('구글 연결이 필요해요'); e.needConnect = true; return e; };
 
-  /* 드라이브에서 최신 library.json 받기 */
+  const needShared = () => { const e = new Error('공유받은 사진을 읽을 권한이 필요해요'); e.needShared = true; return e; };
+
+  /* 드라이브에서 최신 장 목록 받기:
+     공유 폴더(내 것 또는 공유받은 것) → 없으면 예전 방식(내 숨은 공간) */
   let files = null;
   async function refreshLibrary() {
-    files = await GDrive.list();
-    const f = files['library.json'];
-    if (!f) { if (!lib) throw new Error('드라이브에 아직 사진이 없어요. 먼저 Mac 앱에서 구글에 연결해 사진을 올려 주세요.'); return; }
+    let f = null;
+    const sh = await GDrive.findShared();
+    if (sh) { files = await GDrive.listFolder(sh.folder); f = sh.lib; }
+    else {
+      files = await GDrive.list(); f = files['library.json'];
+      if (!f && !lib) {
+        if (!GDrive.canReadShared()) throw needShared();
+        throw new Error('공유받은 사진이 없어요. 사진 주인에게 이 구글 계정으로 공유해 달라고 부탁하세요.');
+      }
+    }
+    if (!f) return;
     if (f.modifiedTime !== await kvGet('libmod') || !lib) {
       lib = JSON.parse(await GDrive.getText(f.id));
       await kvSet('lib', lib); await kvSet('libmod', f.modifiedTime);
@@ -45,9 +56,9 @@ window.Store = (function () {
 
   async function download(ch, onProg) {
     if (!GDrive.valid()) throw needConnect();
-    if (!files) files = await GDrive.list();
+    if (!files) await refreshLibrary();
     const f = files[ch.pack.name];
-    if (!f) throw new Error(ch.title + ' 사진이 드라이브에 아직 없어요. Mac 앱을 열어 올려 주세요.');
+    if (!f) throw new Error(ch.title + ' 사진이 드라이브에 아직 없어요. 사진 주인의 Mac 앱이 다 올릴 때까지 기다려 주세요.');
     const blob = await GDrive.getBlob(f.id, onProg, ch.pack.size);
     if (blob.size !== ch.pack.size) throw new Error(ch.title + ' 사진을 덜 받았어요. 다시 시도해 주세요.');
     await packSet(ch.pack.hash, new Blob([blob], { type: 'application/octet-stream' }));
@@ -107,7 +118,7 @@ window.Store = (function () {
       await GDrive.silentIfNeeded(15 * 60000);                     // 시간이 지났으면 잠깐 구글에 다녀옴 (인터넷 될 때만)
       if (GDrive.valid()) { try { await refreshLibrary(); } catch (e) { if (!lib) throw e; } }
       else GDrive.prepare();
-      if (!lib) throw needConnect();
+      if (!lib) throw (GDrive.valid() ? new Error('장 목록을 받지 못했어요') : needConnect());
       setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 120000);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
       return lib;
@@ -141,6 +152,7 @@ window.Store = (function () {
     onCloud(cb) { cloudCb = cb; cb(cloud); },
     onRemote(cb) { remoteCb = cb; },
     connect() { GDrive.connect(() => location.reload()); },
+    connectShared() { GDrive.connect(() => location.reload(), true); },
     syncNow: () => sync().then(background)
   };
 })();

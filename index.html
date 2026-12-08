@@ -102,6 +102,13 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 .chlist{columns:2;column-gap:16px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
 .exstat{font-size:13px;color:var(--muted);margin:10px 0;min-height:18px;line-height:1.5}
 .panel .row{display:flex;gap:8px;justify-content:flex-end}
+/* 앱 추가: 👥 공유 */
+.shlist{border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:38px}
+.shlist .it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.shlist .it:first-child{border-top:none}
+.shlist .it span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.shlist .it small{color:var(--muted)}
+.shlist .none{color:var(--muted);font-size:13px;padding:9px 0}
 /* 앱 추가: 🎯 퀴즈 */
 .panel .nrow{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:12px 0 2px}
 .panel .nrow label{cursor:pointer}
@@ -155,6 +162,7 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
     <button id="btnQuiz" title="캡션·질환명 흐리게 (Q)">🙈 답 가리기</button>
     <button id="btnEdit">✏️ 캡션 수정</button>
     <button id="btnSave">💾 수정본 저장</button>
+    <button id="btnShare" title="다른 사람에게 사진 공유 (Mac)">👥 공유</button>
     <button id="btnExport" title="모든 장을 HTML·사진 zip으로 한꺼번에 내보내기 (Mac)">📦 내보내기</button>
     <a href="review.html" id="btnImport" title="새 강의 PPTX 가져오기 (Mac)"><button>📥 가져오기</button></a>
   </div>
@@ -221,6 +229,16 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
     <div class="row"><button id="emClose">닫기</button><button class="primary" id="emGo">퀴즈 시작</button></div>
   </div>
 </div>
+<div class="panelbg" id="shPanel" hidden>
+  <div class="panel">
+    <h3>👥 사진 공유</h3>
+    <div class="notice" style="margin:0 0 10px">여기 추가한 구글 계정은 내 드라이브의 <b>영상사진모음 (공유용)</b> 폴더 사진을 <b>보기만</b> 할 수 있어요. 캡션은 각자 자기 드라이브에 따로 저장돼서 섞이지 않아요 (친구는 원본 캡션에서 시작).<br>친구는 Safari로 <b>yuuun70.github.io/yeongsang</b> 을 열어 홈 화면에 추가하고, 자기 구글 계정으로 연결하면 돼요. 구글 클라우드의 <b>테스트 사용자</b>에도 등록돼 있어야 로그인할 수 있어요.</div>
+    <div id="shList" class="shlist"></div>
+    <div class="nrow"><input type="email" id="shEmail" placeholder="친구 구글 이메일" autocomplete="off" style="flex:1;min-width:180px;font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:8px"><button class="primary" id="shAdd">추가</button></div>
+    <div class="exstat" id="shStat"></div>
+    <div class="row"><button id="shClose">닫기</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="panelbg" id="expPanel" hidden>
   <div class="panel">
@@ -238,6 +256,6 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 <script src="gauth.js"></script>
 <script src="store_drive.js"></script>
 <script src="app.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261208-134111");</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261208-180732");</script>
 </body>
 </html>
