@@ -148,6 +148,25 @@ body.quiz:not(.editing) .block:not(.done) .op li{cursor:pointer}
 .jkbar .jkn{font-size:13px;color:var(--muted)}
 .jkbar .jkhint{font-size:12px;color:var(--muted);flex-basis:100%}
 .gone{display:none!important}
+/* 앱 추가: 푼 기록·오답·이어하기 */
+.sfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.sfoot:empty{display:none}
+.sg{display:none;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+body:not(.quiz) .sg,.block.sgopen .sg,.block.solved .sg{display:flex}
+.sg button{font-size:13px;padding:4px 12px}
+.sg button[data-sg=o].on{background:#e3f4e8;border-color:#12803c;color:#12803c;font-weight:700}
+.sg button[data-sg=x].on{background:#fde6e6;border-color:#c81e24;color:#c81e24;font-weight:700}
+.wbadge{font-size:12.5px;color:#c81e24;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.wbadge[hidden]{display:none}
+.wbadge .wx{font-size:11.5px;padding:2px 8px;color:var(--muted);font-weight:400}
+.block.solved{opacity:.97}
+.block.solved .bq{border-left:3px solid #9fd3ae}
+.block.flash{animation:flash 1.6s}
+@keyframes flash{0%,60%{background:#fff3c4}100%{background:transparent}}
+.emres{border:1px solid #d9a514;background:#fff8e0;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:14px}
+.emres .row{margin-top:8px}
+#exam .ewr{margin-top:6px;color:#f5c542}
+.jkbar button:disabled{opacity:.45}
 /* 앱 추가: 👥 공유 */
 .shlist{border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:38px}
 .shlist .it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
@@ -264,11 +283,12 @@ body.quiz:not(.editing) .block:not(.done) .op li{cursor:pointer}
 <div class="panelbg" id="examPanel" hidden>
   <div class="panel">
     <h3>🎯 퀴즈</h3>
+    <div class="emres" id="emResume" hidden><div id="emResumeTxt"></div><div class="row"><button id="emResumeDrop">버리기</button><button class="primary" id="emResumeGo">▶ 이어서 풀기</button></div></div>
     <div class="notice" style="margin:0 0 6px"><b>족보·사진단답</b>은 실제 시험 문제와 보기로 나와요 (정답이 여러 개인 문제는 골라서 확인). 강의 장은 케이스 사진을 모두 보여 주고 질환을 맞혀요. 여러 장을 고르면 서로 섞여서 나와요.</div>
     <div class="chs"><span>문제 낼 장</span> <button id="emAll">모두</button> <button id="emThis">이 장만</button></div>
     <div class="chlist" id="emList"></div>
     <div class="emsecs" id="emSecs"></div>
-    <div class="nrow"><label><input type="checkbox" id="emPhoto"> 사진 있는 문제만</label><label><input type="checkbox" id="emChk"> ☆ 체크한 문제만</label><span id="emCount" style="color:var(--muted)"></span></div>
+    <div class="nrow"><label><input type="checkbox" id="emPhoto"> 사진 있는 문제만</label><label><input type="checkbox" id="emChk"> ☆ 체크한 문제만</label><label><input type="checkbox" id="emWrong"> ❌ 오답만 풀기</label><span id="emCount" style="color:var(--muted)"></span></div>
     <div class="nrow"><span style="color:var(--muted)">문제 수</span>
       <label><input type="radio" name="emN" value="10"> 10문제</label>
       <label><input type="radio" name="emN" value="20" checked> 20문제</label>
@@ -305,6 +325,6 @@ body.quiz:not(.editing) .block:not(.done) .op li{cursor:pointer}
 <script src="gauth.js"></script>
 <script src="store_drive.js"></script>
 <script src="app.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261219-120246");</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261219-125400");</script>
 </body>
 </html>
