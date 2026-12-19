@@ -81,7 +81,7 @@ ch.sections.forEach((s, si0) => {
     const bline = el('div', 'bline');
     const bc = el('div', 'bcap cap qz', capText(b.capkey, b.cap)); bc.dataset.k = b.capkey;
     const bb = el('button', null, '▶'); bb.dataset.present = bid; bb.title = '여기부터 프레젠테이션';
-    bline.append(bc, bb); blk.append(imgs, bline); sec.append(blk); nblk++;
+    bline.append(bc, bb); if (n) blk.append(imgs); if (b.q) blk.append(el('div', 'bq', b.q)); blk.append(bline); sec.append(blk); nblk++;   // q: 문제 문장 (답 가리기에도 보임)
   });
   main.append(sec);
   const t = el('a', 'qz', s.title.replace(/ \(.*?\)/g, '')); t.href = '#s' + si; $('toc').append(t);
@@ -160,7 +160,8 @@ $('btnSave').onclick=async()=>{
           figs.push(`<figure data-w="${f.dataset.w}" data-h="${f.dataset.h}"><div class="imgwrap"><img loading="lazy" decoding="async" src="${src}" alt=""></div><div class="icap cap" data-k="${esc(ic.dataset.k)}">${esc(ic.textContent)}</div></figure>`);
         }
         const n=figs.length,c=n===1?1:(n===2||n===4)?2:3,bc=b.querySelector('.bcap'),bid=b.dataset.b;
-        bl.push(`<div class="block" data-b="${bid}"><div class="imgs" style="--c:${c}">${figs.join('')}</div><div class="bline"><div class="bcap cap" data-k="${esc(bc.dataset.k)}">${esc(bc.textContent)}</div><button data-present="${bid}" title="여기부터 프레젠테이션">▶</button></div></div>`);
+        const bq=b.querySelector('.bq');
+        bl.push(`<div class="block" data-b="${bid}">${n?`<div class="imgs" style="--c:${c}">${figs.join('')}</div>`:''}${bq?`<div style="margin-top:10px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f4f1ea;border-radius:8px;padding:8px 10px">${esc(bq.textContent)}</div>`:''}<div class="bline"><div class="bcap cap" data-k="${esc(bc.dataset.k)}">${esc(bc.textContent)}</div><button data-present="${bid}" title="여기부터 프레젠테이션">▶</button></div></div>`);
       }
       const t=sec.dataset.title;
       secs.push(`<section id="s${si}" data-title="${esc(t)}"><h2>${esc(t)} <button data-present="${si}-1">▶ 여기부터</button></h2>${sec.querySelector('.meta').outerHTML}${sec.querySelector('.snote')?`<div class="meta" style="color:#4a463f">${esc(sec.querySelector('.snote').textContent)}</div>`:''}${bl.join('')}</section>`);
@@ -197,26 +198,53 @@ $('btnSave').onclick=async()=>{
   $('exOpen').onclick=()=>fetch('../api/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job})});
 }
 
-/* 🎯 퀴즈: 케이스를 섞어서 한 문제씩 — 케이스 사진은 모두 함께 보여 주고 보기 4개 중 질환(섹션 제목) 고르기 */
+/* 🎯 퀴즈
+   - 족보·사진단답 장: 블록의 quiz 데이터로 출제 (실제 시험 보기·정답 번호 / 보기가 없으면 같은 유형의 다른 답으로 보기 만들기)
+   - 강의 장: 케이스 사진을 모두 보여 주고 질환(섹션 제목) 고르기 */
 const Exam=(()=>{
-  const P=$('examPanel'),list=$('emList'),O=$('exam'),G=$('eGrid'),CH=$('eChoices');
-  let qs=[],qi=0,score=0,wrong=[],answered=false,cfg=null,res=null;
+  const P=$('examPanel'),list=$('emList'),SL=$('emSecs'),O=$('exam'),G=$('eGrid'),CH=$('eChoices'),CFG='yeongsang:examcfg';
+  let qs=[],qi=0,score=0,wrong=[],answered=false,cfg=null,res=null,sel=new Set();
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   const capLib=(cid,key,orig)=>{const v=Store.caption(cid,key);return v!=null?v:(orig||'')};
-  const casesOf=c=>c.sections.flatMap(s=>s.blocks.filter(b=>b.images.length).map(b=>({cid:c.id,ch:c.title,ans:s.title,b})));
-  const titlesOf=c=>[...new Set(c.sections.filter(s=>s.blocks.some(b=>b.images.length)).map(s=>s.title))];
-  /* 시작 창 */
-  chapters.forEach(c=>{const l=el('label'),cb=el('input');cb.type='checkbox';cb.value=c.id;cb.checked=c.id===CID;l.append(cb,' '+c.title);list.append(l)});
+  const norm=t=>String(t).replace(/\s+/g,'').toLowerCase();
+  let saved={};try{saved=JSON.parse(localStorage.getItem(CFG)||'{}')}catch(e){}
+  /* 범위 → 문제 재료(case) 목록 */
+  function casesOf(c,offSecs,photoOnly){const off=new Set(offSecs||[]);
+    return c.sections.flatMap((s,si)=>off.has(si)?[]:s.blocks.filter(b=>(b.quiz||b.images.length)&&(!photoOnly||b.images.length)).map(b=>({cid:c.id,ch:c.title,sec:s.title,si,b})))}
+  const titlesOf=c=>[...new Set(c.sections.filter(s=>s.blocks.some(b=>b.images.length&&!b.quiz)).map(s=>s.title))];
+  /* ---------- 시작 창 ---------- */
+  const has=id=>chapters.some(c=>c.id===id);
+  const defIds=(saved.ids||[]).filter(has).length?(saved.ids||[]).filter(has):(['jokbo','photo-sa'].filter(has).length?['jokbo','photo-sa'].filter(has):[CID]);
+  let offs=saved.offs||{};   // 장id → 뺀 단원 번호들
+  chapters.forEach(c=>{const l=el('label'),cb=el('input');cb.type='checkbox';cb.value=c.id;cb.checked=defIds.includes(c.id);l.append(cb,' '+c.title);list.append(l)});
+  if(saved.photo)$('emPhoto').checked=true;
+  if(saved.n){const r=document.querySelector(`input[name=emN][value="${saved.n}"]`);if(r)r.checked=true}
   const boxes=()=>[...list.querySelectorAll('input')],picked=()=>boxes().filter(b=>b.checked).map(b=>b.value);
-  const updN=()=>{const n=chapters.filter(c=>picked().includes(c.id)).reduce((n,c)=>n+casesOf(c).length,0);$('emAllN').textContent=n?`(${n}문제)`:''};
-  list.addEventListener('change',updN);
-  $('emAll').onclick=()=>{boxes().forEach(b=>b.checked=true);updN()};
-  $('emThis').onclick=()=>{boxes().forEach(b=>b.checked=b.value===CID);updN()};
-  $('btnExam').onclick=()=>{if(editing)setEdit(false);$('emStat').textContent='';$('emGo').disabled=false;updN();P.hidden=false};
+  /* 고른 장마다 단원/분류 목록 (펼쳐서 고르기) */
+  function drawSecs(){SL.innerHTML='';
+    chapters.filter(c=>picked().includes(c.id)&&c.sections.length>1).forEach(c=>{
+      const d=el('details'),sm=el('summary'),off=new Set(offs[c.id]||[]);
+      const on=c.sections.length-off.size;sm.textContent=`${c.title} — 단원 ${on}/${c.sections.length}`;d.append(sm);
+      const bt=el('div','chs');const a=el('button',null,'모두'),z=el('button',null,'하나도 안 함');bt.append(a,z);d.append(bt);
+      const box=el('div','chlist');
+      c.sections.forEach((s,si)=>{const l=el('label'),cb=el('input');cb.type='checkbox';cb.checked=!off.has(si);
+        const n=casesOf({...c,sections:[s]},[],$('emPhoto').checked).length;l.append(cb,` ${s.title} `,el('small',null,`(${n})`));
+        cb.onchange=()=>{const o=new Set(offs[c.id]||[]);cb.checked?o.delete(si):o.add(si);offs[c.id]=[...o];sm.textContent=`${c.title} — 단원 ${c.sections.length-o.size}/${c.sections.length}`;updN()};box.append(l)});
+      a.onclick=()=>{offs[c.id]=[];drawSecs();updN();SL.querySelectorAll('details').forEach(x=>{if(x.firstChild.textContent.startsWith(c.title))x.open=true})};
+      z.onclick=()=>{offs[c.id]=c.sections.map((_,i)=>i);drawSecs();updN();SL.querySelectorAll('details').forEach(x=>{if(x.firstChild.textContent.startsWith(c.title))x.open=true})};
+      d.append(box);SL.append(d)})}
+  const allCases=ids=>chapters.filter(c=>ids.includes(c.id)).flatMap(c=>casesOf(c,offs[c.id],$('emPhoto').checked));
+  const updN=()=>{const n=allCases(picked()).length;$('emAllN').textContent=`(${n}문제)`;$('emCount').textContent=n?`고른 범위: ${n}문제`:'고른 범위에 문제가 없어요'};
+  list.addEventListener('change',()=>{drawSecs();updN()});$('emPhoto').onchange=()=>{drawSecs();updN()};
+  $('emAll').onclick=()=>{boxes().forEach(b=>b.checked=true);drawSecs();updN()};
+  $('emThis').onclick=()=>{boxes().forEach(b=>b.checked=b.value===CID);drawSecs();updN()};
+  $('btnExam').onclick=()=>{if(editing)setEdit(false);$('emStat').textContent='';$('emGo').disabled=false;drawSecs();updN();P.hidden=false};
   $('emClose').onclick=()=>P.hidden=true;P.addEventListener('click',e=>{if(e.target===P)P.hidden=true});
   $('emGo').onclick=async()=>{
     const ids=picked(),n=(document.querySelector('input[name=emN]:checked')||{}).value||'20';
     if(!ids.length){$('emStat').textContent='장을 하나 이상 골라 주세요';return}
+    if(!allCases(ids).length){$('emStat').textContent='고른 범위에 문제가 없어요';return}
+    try{localStorage.setItem(CFG,JSON.stringify({ids,offs,n,photo:$('emPhoto').checked}))}catch(e){}
     $('emGo').disabled=true;
     try{
       if(Store.ensureChapter)for(const id of ids){const c=chapters.find(c=>c.id===id);
@@ -224,75 +252,99 @@ const Exam=(()=>{
         await Store.ensureChapter(id,(got,total)=>{$('emStat').textContent=`${c.title} 사진을 기기에 받는 중… ${Math.round(got/1048576)} / ${Math.round(total/1048576)}MB`})}
     }catch(e){$('emStat').textContent=e.needConnect?'⚠︎ 이 장의 사진을 받으려면 ☁️ 구글 연결이 필요해요':'⚠︎ 사진을 받지 못했어요: '+e.message;$('emGo').disabled=false;return}
     $('emGo').disabled=false;$('emStat').textContent='';P.hidden=true;
-    cfg={ids,n};begin(chapters.filter(c=>ids.includes(c.id)).flatMap(casesOf),n);
+    cfg={ids,n};begin(allCases(ids),n);
   };
-  /* 오답 보기: 같은 장의 다른 질환 먼저, 모자라면 고른 다른 장 → 나머지 장 */
-  function options(q){
-    const others=shuffle(chapters.filter(c=>c.id!==q.cid&&cfg.ids.includes(c.id))).concat(shuffle(chapters.filter(c=>c.id!==q.cid&&!cfg.ids.includes(c.id))));
-    const pool=[...new Set([...shuffle(titlesOf(chapters.find(c=>c.id===q.cid))),...others.flatMap(c=>shuffle(titlesOf(c)))])].filter(t=>t!==q.ans);
-    return shuffle([q.ans,...pool.slice(0,3)]);
-  }
+  /* ---------- 문제 만들기 ---------- */
+  /* 보기가 없는 문제: 같은 단원·같은 유형의 다른 답 → 같은 장의 같은 유형 → 다른 장의 같은 유형 */
+  function pickPool(k){const c=chapters.find(c=>c.id===k.cid),qz=k.b.quiz,out=[],seen=new Set([norm(qz.pick)]);
+    const add=bs=>shuffle(bs.filter(b=>b.quiz&&b.quiz.pick&&b.quiz.pool===qz.pool).map(b=>b.quiz.pick)).forEach(t=>{if(!seen.has(norm(t))){seen.add(norm(t));out.push(t)}});
+    add(c.sections[k.si].blocks);add(c.sections.flatMap(s=>s.blocks));chapters.filter(x=>x.id!==c.id).forEach(x=>add(x.sections.flatMap(s=>s.blocks)));
+    if(out.length<3)add(chapters.flatMap(x=>x.sections.flatMap(s=>s.blocks)).map(b=>b.quiz&&b.quiz.pick?{quiz:{pick:b.quiz.pick,pool:qz.pool}}:b));
+    return out.slice(0,3)}
+  function make(k){const qz=k.b.quiz,q=Object.assign({},k,{picked:null,dom:null});
+    if(qz&&qz.opts){q.text=qz.q;q.opts=qz.opts.slice();q.ok=new Set(qz.ans)}
+    else if(qz&&qz.pick){q.text=qz.q||'이 사진의 답은?';q.opts=shuffle([qz.pick,...pickPool(k)]);q.ok=new Set([q.opts.indexOf(qz.pick)])}
+    else{const c=chapters.find(c=>c.id===k.cid);
+      const others=shuffle(chapters.filter(x=>x.id!==k.cid&&cfg.ids.includes(x.id))).concat(shuffle(chapters.filter(x=>x.id!==k.cid&&!cfg.ids.includes(x.id))));
+      const pool=[...new Set([...shuffle(titlesOf(c)),...others.flatMap(x=>shuffle(titlesOf(x)))])].filter(t=>t!==k.sec);
+      q.text='이 케이스의 질환은?';q.opts=shuffle([k.sec,...pool.slice(0,3)]);q.ok=new Set([q.opts.indexOf(k.sec)])}
+    q.multi=q.ok.size>1;q.answerText=[...q.ok].sort((a,b)=>a-b).map(i=>q.opts[i]).join(' / ');return q}
   function begin(cases,n){
-    qs=shuffle(cases.map(q=>Object.assign({},q,{picked:null})));if(n!=='all')qs=qs.slice(0,+n);
-    qs.forEach(q=>q.opts=options(q));qi=0;score=0;wrong=[];
+    qs=shuffle(cases.slice());if(n!=='all')qs=qs.slice(0,+n);
+    qs=qs.map(make);qi=0;score=0;wrong=[];
     O.classList.add('open');document.body.style.overflow='hidden';show();
   }
-  /* 확대 화면(openZoom)이 쓰는 모양(section > .block > figure)을 문제마다 만들어 둠 — 답하기 전엔 질환명·캡션 비움 */
+  /* 확대 화면(openZoom)이 쓰는 모양(section > .block > figure) — 답하기 전엔 답·캡션 비움 */
   function dom(q){if(q.dom)return q.dom;
     const sec=el('section'),blk=el('div','block');sec.append(blk);
     q.b.images.forEach(im=>{const f=el('figure');f.dataset.w=im.w;f.dataset.h=im.h;const img=el('img');img.alt='';img.src=Store.imgURL(q.cid,im.file);
       f.append(img,el('div','icap'));blk.append(f)});
     blk.append(el('div','bcap'));return q.dom={sec,blk}}
-  function fillCaps(q,on){const d=dom(q);d.sec.dataset.title=on?q.ch+' · '+q.ans:'🎯 퀴즈 — 답을 고르면 질환명이 보여요';
+  function fillCaps(q,on){const d=dom(q);d.sec.dataset.title=on?q.ch+' · '+(q.b.quiz?q.answerText:q.sec):'🎯 퀴즈 — 답을 고르면 정답이 보여요';
     [...d.blk.querySelectorAll('figure')].forEach((f,i)=>{const im=q.b.images[i];f.querySelector('.icap').textContent=on?capLib(q.cid,im.key,im.cap):''});
     d.blk.querySelector('.bcap').textContent=on?capLib(q.cid,q.b.capkey,q.b.cap):''}
-  function grid(){const q=qs[qi],d=dom(q),figs=[...d.blk.querySelectorAll('figure')];G.innerHTML='';
+  function grid(){const q=qs[qi],d=dom(q),figs=[...d.blk.querySelectorAll('figure')];G.innerHTML='';O.classList.toggle('noimg',!figs.length);if(!figs.length)return;
     const ratios=figs.map(f=>(+f.dataset.w||4)/(+f.dataset.h||3)),hasPic=answered&&figs.some(f=>f.querySelector('.icap').textContent.trim());
-    const L=layout(figs.length,G.clientWidth||innerWidth-20,(G.clientHeight||innerHeight-260)-(hasPic?22*Math.ceil(figs.length/2):0),ratios);
+    const L=layout(figs.length,G.clientWidth||innerWidth-20,(G.clientHeight||innerHeight-300)-(hasPic?22*Math.ceil(figs.length/2):0),ratios);
     G.style.gridTemplateColumns='repeat('+L.c+',minmax(0,1fr))';G.style.gridTemplateRows='repeat('+L.r+',minmax(0,1fr))';
     figs.forEach((f,i)=>{const cell=el('div','pcell'),pi=el('div','pi'),im=el('img');im.src=f.querySelector('img').src;pi.append(im);pi.onclick=()=>openZoom(d.blk,i);cell.append(pi);
       if(answered)cell.append(el('div','pic',f.querySelector('.icap').textContent));G.append(cell)})}
   function top(){$('eTop').textContent=res?'🎯 퀴즈 결과':`🎯 ${qi+1} / ${qs.length}`;$('eScore').textContent=res?'':`맞음 ${score}`}
   function show(){if(res){res.remove();res=null}
-    $('eStage').hidden=false;CH.hidden=false;$('eFoot').hidden=false;
-    answered=false;const q=qs[qi];fillCaps(q,false);top();
-    CH.innerHTML='';q.opts.forEach((t,i)=>{const b=el('button');b.append(el('span','n',String(i+1)),t);b.onclick=()=>answer(i);CH.append(b)});
-    $('eFb').textContent='사진을 보고 질환을 고르세요 (사진을 누르면 확대)';$('eNext').hidden=true;grid();
+    CH.hidden=false;$('eFoot').hidden=false;$('eQ').hidden=false;
+    answered=false;sel=new Set();const q=qs[qi];O.classList.toggle('noimg',!q.b.images.length);fillCaps(q,false);top();
+    $('eQ').textContent=q.text+(q.multi&&!/답\s*\d+\s*개/.test(q.text)?`  (답 ${q.ok.size}개)`:'');
+    CH.innerHTML='';CH.classList.toggle('many',q.opts.length>6);q.opts.forEach((t,i)=>{const b=el('button');b.append(el('span','n',String(i+1)),t);b.onclick=()=>choose(i);CH.append(b)});
+    $('eFb').textContent=q.multi?`정답을 ${q.ok.size}개 골라서 확인을 누르세요`:(q.b.images.length?'사진을 누르면 확대돼요':'보기를 고르세요');
+    $('eNext').textContent='확인';$('eNext').hidden=!q.multi;grid();
     const nx=qs[qi+1];if(nx)nx.b.images.forEach(im=>{new Image().src=Store.imgURL(nx.cid,im.file)})}   // 다음 문제 사진 미리 읽기
-  function answer(i){if(answered||res)return;answered=true;const q=qs[qi];q.picked=q.opts[i];const ok=q.picked===q.ans;
+  function choose(i){if(answered||res)return;const q=qs[qi];
+    if(!q.multi){sel=new Set([i]);answer();return}
+    sel.has(i)?sel.delete(i):sel.add(i);CH.children[i].classList.toggle('sel',sel.has(i));
+    $('eFb').textContent=`${sel.size}개 골랐어요 (정답 ${q.ok.size}개) — 확인을 누르세요`}
+  function answer(){if(answered||res||!sel.size)return;answered=true;const q=qs[qi];
+    q.pickedIdx=[...sel];q.picked=q.pickedIdx.sort((a,b)=>a-b).map(i=>q.opts[i]).join(' / ');
+    const ok=sel.size===q.ok.size&&[...sel].every(i=>q.ok.has(i));
     if(ok)score++;else wrong.push(q);
-    [...CH.children].forEach((b,j)=>{b.disabled=true;if(q.opts[j]===q.ans)b.classList.add('right');else if(j===i)b.classList.add('wrong')});
+    [...CH.children].forEach((b,j)=>{b.disabled=true;b.classList.remove('sel');if(q.ok.has(j))b.classList.add('right');else if(sel.has(j))b.classList.add('wrong')});
     fillCaps(q,true);top();
     const fb=$('eFb');fb.innerHTML='';
-    fb.append(ok?el('span','ok','⭕ 정답!'):el('span','ng','❌ 틀렸어요'),' ',el('span','ch',q.ch));
-    if(!ok)fb.append('\n정답: '+q.ans);
-    const bc=capLib(q.cid,q.b.capkey,q.b.cap);if(bc)fb.append('\n'+bc);
+    fb.append(ok?el('span','ok','⭕ 정답!'):el('span','ng','❌ 틀렸어요'),' ',el('span','ch',q.ch+' · '+q.sec));
+    const bc=capLib(q.cid,q.b.capkey,q.b.cap);
+    if(!ok&&!/^\s*정답\s*:/.test(bc))fb.append('\n정답: '+q.answerText);
+    if(bc)fb.append('\n'+bc);
+    if(q.b.q){const src=(q.b.q.match(/출제: .*/)||[''])[0];if(src)fb.append('\n'+src)}
     $('eNext').textContent=qi===qs.length-1?'결과 보기 ›':'다음 ›';$('eNext').hidden=false;grid()}
-  function next(){if(!answered)return;if(qi<qs.length-1){qi++;show()}else result()}
-  function result(){$('eStage').hidden=false;CH.hidden=true;$('eFoot').hidden=true;G.innerHTML='';
+  function next(){if(!answered){if(qs[qi]&&qs[qi].multi)answer();return}if(qi<qs.length-1){qi++;show()}else result()}
+  function result(){CH.hidden=true;$('eFoot').hidden=true;$('eQ').hidden=true;O.classList.remove('noimg');G.innerHTML='';
     res=el('div','eres');$('eStage').append(res);top();
     const pct=Math.round(score/qs.length*100);
     res.append(el('h3',null,`${score} / ${qs.length}  (${pct}%)`),el('div','sub',wrong.length?`틀린 문제 ${wrong.length}개 — 누르면 크게 볼 수 있어요`:'모두 맞혔어요! 🎉'));
     const bs=el('div','btns');
-    if(wrong.length){const b=el('button','primary','틀린 문제만 다시 풀기');b.onclick=()=>begin(wrong.map(q=>({cid:q.cid,ch:q.ch,ans:q.ans,b:q.b})),'all');bs.append(b)}
-    const again=el('button',wrong.length?null:'primary','새로 섞어서 다시');again.onclick=()=>begin(chapters.filter(c=>cfg.ids.includes(c.id)).flatMap(casesOf),cfg.n);
+    if(wrong.length){const b=el('button','primary','틀린 문제만 다시 풀기');b.onclick=()=>begin(wrong.map(q=>({cid:q.cid,ch:q.ch,sec:q.sec,si:q.si,b:q.b})),'all');bs.append(b)}
+    const again=el('button',wrong.length?null:'primary','새로 섞어서 다시');again.onclick=()=>begin(allCases(cfg.ids),cfg.n);
     const cl=el('button',null,'닫기');cl.onclick=close;bs.append(again,cl);res.append(bs);
     const wl=el('div','wl');
-    wrong.forEach(q=>{const w=el('div','wi'),th=el('div','th'),img=el('img');img.src=Store.imgURL(q.cid,q.b.images[0].file);th.append(img);
-      const tx=el('div','tx');tx.append(el('div','a','정답: '+q.ans),el('div','m','내 답: '+q.picked),el('div','c',q.ch+(q.b.images.length>1?` · 사진 ${q.b.images.length}장`:'')));
-      w.append(th,tx);w.onclick=()=>openZoom(dom(q).blk,0);wl.append(w)});
+    wrong.forEach(q=>{const w=el('div','wi'),tx=el('div','tx');
+      if(q.b.images.length){const th=el('div','th'),img=el('img');img.src=Store.imgURL(q.cid,q.b.images[0].file);th.append(img);w.append(th);w.onclick=()=>openZoom(dom(q).blk,0)}
+      else w.style.cursor='default';
+      tx.append(el('div','qq',q.text.length>90?q.text.slice(0,90)+'…':q.text),el('div','a','정답: '+q.answerText),el('div','m','내 답: '+q.picked),el('div','c',q.ch+' · '+q.sec+(q.b.images.length>1?` · 사진 ${q.b.images.length}장`:'')));
+      w.append(tx);wl.append(w)});
     res.append(wl)}
-  function close(){O.classList.remove('open');if(res){res.remove();res=null}G.innerHTML='';qs=[];document.body.style.overflow=''}
+  function close(){O.classList.remove('open','noimg');if(res){res.remove();res=null}G.innerHTML='';qs=[];document.body.style.overflow=''}
   $('eClose').onclick=close;$('eNext').onclick=next;
   return{
     isOpen:()=>O.classList.contains('open'),
     panelOpen:()=>!P.hidden,closePanel:()=>{P.hidden=true},
     key(e){if(e.key==='Escape'){close();return}if(res)return;
-      if(/^[1-4]$/.test(e.key)){const i=+e.key-1;if(i<CH.children.length)answer(i)}
+      if(/^[1-9]$/.test(e.key)){const i=+e.key-1;if(i<CH.children.length)choose(i)}
       else if(['Enter','ArrowRight',' '].includes(e.key)){e.preventDefault();next()}},
-    resize(){if(O.classList.contains('open')&&!res&&qs.length)grid()}
+    resize(){if(O.classList.contains('open')&&!res&&qs.length)grid()},
+    cur:()=>qs[qi]   // 확인용
   };
 })();
+
+window.__exam=Exam;   // 확인(자동 시험)용
 
 /* 👥 공유 (Mac): 공유 폴더를 볼 수 있는 사람 관리 */
 {
@@ -316,7 +368,7 @@ const Exam=(()=>{
 
 /* presentation: one block per page */
 let pcur=-1;
-function layout(n,W,H,ratios){let best=null;
+function layout(n,W,H,ratios){let best=null;if(!n)return{c:1,r:1,area:0};
   for(let c=1;c<=n;c++){const r=Math.ceil(n/c),cw=(W-(c-1)*8)/c,ch=(H-(r-1)*8)/r;let area=0;
     ratios.forEach(a=>{const w=Math.min(cw,ch*a);area+=w*(w/a)});if(!best||area>best.area)best={c,r,area}}return best}
 function renderPresent(){const b=blocks[pcur];const figs=[...b.querySelectorAll('figure')];const g=$('pGrid');g.innerHTML='';
@@ -331,6 +383,7 @@ function renderPresent(){const b=blocks[pcur];const figs=[...b.querySelectorAll(
     if(editing){pc.contentEditable='true';if(!pc.textContent)pc.style.display='block';pc.dataset.ph='1'}
     pc.addEventListener('input',()=>{const ic=f.querySelector('.icap');ic.textContent=pc.textContent;persistEl(ic)});pc.addEventListener('keydown',enterBlur);
     cell.appendChild(pc);g.appendChild(cell)});
+  const bq=b.querySelector('.bq');$('pQ').textContent=bq?bq.textContent:'';$('present').classList.toggle('noimg',!figs.length);
   $('pCap').textContent=b.querySelector('.bcap').textContent;$('pCap').classList.remove('reveal');$('pSec').classList.remove('reveal');
   $('pSec').textContent=b.closest('section').dataset.title;$('pCount').textContent=(pcur+1)+' / '+blocks.length}
 function present(i){pcur=Math.max(0,Math.min(blocks.length-1,i));$('present').classList.add('open');document.body.style.overflow='hidden';renderPresent();

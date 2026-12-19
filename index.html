@@ -102,6 +102,27 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 .chlist{columns:2;column-gap:16px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
 .exstat{font-size:13px;color:var(--muted);margin:10px 0;min-height:18px;line-height:1.5}
 .panel .row{display:flex;gap:8px;justify-content:flex-end}
+/* 앱 추가: 족보 문제 문장 */
+.bq{margin-top:10px;font-size:14px;line-height:1.55;white-space:pre-wrap;color:#3a362f;background:#f4f1ea;border-radius:8px;padding:8px 10px}
+.pq{font-size:15px;line-height:1.5;color:#d8d2c4;white-space:pre-wrap;text-align:left;max-width:900px;margin:0 auto 8px;max-height:30vh;overflow:auto}
+.pq:empty{display:none}
+#present.noimg .pstage{flex:0 0 0;padding:0}
+#present.noimg .vcap{flex:1;display:flex;flex-direction:column;justify-content:center}
+#present.noimg .pq{font-size:19px;max-height:none}
+/* 앱 추가: 퀴즈 문제 문장·단원 고르기 */
+.eq{padding:8px 16px 0;max-width:960px;margin:0 auto;width:100%;font-size:16px;line-height:1.5;color:#f2efe8;white-space:pre-wrap;max-height:22vh;overflow:auto;font-weight:600}
+#exam.noimg .estage{flex:0 0 0;padding:0}
+#exam.noimg .eq{flex:1;max-height:none;font-size:19px;display:flex;align-items:center}
+#exam.noimg .efb{max-height:38vh}
+.echoices.many{grid-template-columns:repeat(3,1fr);gap:5px;max-height:42vh;overflow:auto}
+.echoices.many button{padding:6px 9px;font-size:13px}
+@media (max-width:640px){.echoices.many{grid-template-columns:1fr 1fr}}
+.echoices button.sel{background:#3a3214;border-color:#c9a227}
+.eres .wi .tx .qq{color:#ddd;margin-bottom:3px}
+.emsecs details{margin:8px 0 0;font-size:14px}
+.emsecs summary{cursor:pointer;color:var(--ink)}
+.emsecs .chlist{margin-top:4px;max-height:220px;overflow:auto}
+.emsecs small{color:var(--muted)}
 /* 앱 추가: 👥 공유 */
 .shlist{border:1px solid var(--line);border-radius:10px;padding:2px 10px;min-height:38px}
 .shlist .it{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
@@ -186,7 +207,7 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
     <div class="pgrid" id="pGrid"></div>
     <div class="navz r" id="pR">›</div>
   </div>
-  <div class="vcap"><span class="cap qz" id="pCap"></span></div>
+  <div class="vcap"><div class="pq" id="pQ"></div><span class="cap qz" id="pCap"></span></div>
 </div>
 
 <div class="ov" id="zoom">
@@ -211,15 +232,18 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
     <button id="eClose" title="퀴즈 끝내기 (Esc)">✕</button>
   </div>
   <div class="estage" id="eStage"><div class="pgrid" id="eGrid"></div></div>
+  <div class="eq" id="eQ"></div>
   <div class="echoices" id="eChoices"></div>
   <div class="efoot" id="eFoot"><div class="efb" id="eFb">사진을 보고 질환을 고르세요 (사진을 누르면 확대)</div><button id="eNext" hidden>다음 ›</button></div>
 </div>
 <div class="panelbg" id="examPanel" hidden>
   <div class="panel">
-    <h3>🎯 퀴즈 — 사진 보고 질환 맞히기</h3>
-    <div class="notice" style="margin:0 0 6px">케이스를 무작위로 섞어서 한 문제씩 내요. 문제마다 그 케이스의 사진이 모두 함께 나오고, 보기 4개 중 질환을 고르면 돼요. 장을 여러 개 고르면 서로 섞여서 나와요.</div>
+    <h3>🎯 퀴즈</h3>
+    <div class="notice" style="margin:0 0 6px"><b>족보·사진단답</b>은 실제 시험 문제와 보기로 나와요 (정답이 여러 개인 문제는 골라서 확인). 강의 장은 케이스 사진을 모두 보여 주고 질환을 맞혀요. 여러 장을 고르면 서로 섞여서 나와요.</div>
     <div class="chs"><span>문제 낼 장</span> <button id="emAll">모두</button> <button id="emThis">이 장만</button></div>
     <div class="chlist" id="emList"></div>
+    <div class="emsecs" id="emSecs"></div>
+    <div class="nrow"><label><input type="checkbox" id="emPhoto"> 사진 있는 문제만</label><span id="emCount" style="color:var(--muted)"></span></div>
     <div class="nrow"><span style="color:var(--muted)">문제 수</span>
       <label><input type="radio" name="emN" value="10"> 10문제</label>
       <label><input type="radio" name="emN" value="20" checked> 20문제</label>
@@ -256,6 +280,6 @@ body.quiz:not(.editing) .vcap .qz.reveal,body.quiz:not(.editing) .pic.qz.reveal{
 <script src="gauth.js"></script>
 <script src="store_drive.js"></script>
 <script src="app.js"></script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261208-180732");</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=20261219-101355");</script>
 </body>
 </html>
