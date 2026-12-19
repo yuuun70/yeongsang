@@ -59,6 +59,36 @@ main.append(Object.assign(el('div', 'notice'), { innerHTML:
   '사진을 누르면 확대돼요 (휠·핀치 줌, 드래그 이동, 더블클릭 2.5배). <b>▶ 프레젠테이션</b>은 같은 케이스 사진을 한 페이지에 모아 한 장씩 넘겨요 (←/→ · 스와이프 · 화면 양옆 클릭, C 키로 캡션 가리기, Esc 종료). ' +
   '<b>✏️ 캡션 수정</b>을 켜면 케이스 캡션과 사진별 캡션을 고칠 수 있고 라이브러리에 바로 저장돼요. <b>🙈 답 가리기</b>를 켜면 캡션·질환명이 흐려지고, 마우스를 올리거나 톡 누르면 보여요 (Q 키). ' +
   '<b>🎯 퀴즈</b>는 케이스를 섞어서 사진을 보고 질환을 맞히는 문제를 내요 (장 여러 개를 섞을 수도 있어요). <b>💾 수정본 저장</b>은 캡션이 반영된 단독 HTML 파일을 만들어요.' }));
+/* 족보: 보기를 누르면 바로 채점 + ☆ 체크 (체크는 캡션 저장 통로로 Mac·iPhone 맞춤) */
+const HASVS = ch.sections.some(s => s.blocks.some(b => b.vs));
+const LAB = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const isChk = key => Store.caption(CID, 'chk:' + key) === '1';
+function qEl(b) {
+  const d = el('div', 'bq'); d.dataset.text = b.q;
+  if (!b.vs) { d.textContent = b.q; return d; }
+  const lines = b.q.split('\n'), head = (lines[0].match(/^\[[^\]]*\]/) || [''])[0], src = lines.filter(l => l.startsWith('출제: ')).pop();
+  b.vs.forEach((v, vi) => {
+    const vv = el('div', 'vv'); vv.append(el('div', 'vq', (vi === 0 && head ? head + ' ' : '') + v.s));
+    const need = v.any ? 1 : v.ans.length;
+    if (v.ans.length > 1) vv.append(el('div', 'need', v.any ? `답 ${v.ans.length}개 중 1개만 골라도 돼요` : `답 ${v.ans.length}개`));
+    const ol = el('ol', 'op'); ol.dataset.need = need;
+    v.o.forEach((o, i) => { const li = el('li', v.ans.includes(i) ? 'ok' : null); li.append(el('i', null, LAB[i] || (i + 1) + ')'), o); ol.append(li); });
+    vv.append(ol); d.append(vv);
+  });
+  if (src) d.append(el('div', 'vsrc', src));
+  return d;
+}
+function blkDone(blk, on) { blk.classList.toggle('done', on); blk.querySelectorAll('.cap.qz').forEach(c => c.classList.toggle('reveal', on)); }
+function clearMarks(blk) { blk.querySelectorAll('.op li.hit,.op li.miss').forEach(l => l.classList.remove('hit', 'miss')); blkDone(blk, false); }
+function paintChk(btn, on) { btn.textContent = on ? '★ 체크됨' : '☆ 체크'; btn.classList.toggle('on', on); btn.closest('.block').classList.toggle('chk', on); }
+if (HASVS) {
+  const bar = el('div', 'jkbar'); bar.id = 'jkbar';
+  const only = el('button', null, '☆ 체크한 것만'); only.id = 'jkOnly';
+  const again = el('button', null, '↺ 다시 풀기'); again.id = 'jkAgain';
+  const reset = el('button', null, '체크 모두 지우기'); reset.id = 'jkReset';
+  bar.append(only, again, reset, el('span', 'jkn'), el('span', 'jkhint', '🙈 답 가리기를 켜고 보기를 누르면 바로 채점돼요'));
+  main.append(bar);
+}
 ch.sections.forEach((s, si0) => {
   const si = si0 + 1, sec = el('section'); sec.id = 's' + si; sec.dataset.title = s.title;
   const h2 = el('h2'); h2.append(el('span', 'qz', s.title), ' ');
@@ -81,12 +111,38 @@ ch.sections.forEach((s, si0) => {
     const bline = el('div', 'bline');
     const bc = el('div', 'bcap cap qz', capText(b.capkey, b.cap)); bc.dataset.k = b.capkey;
     const bb = el('button', null, '▶'); bb.dataset.present = bid; bb.title = '여기부터 프레젠테이션';
-    bline.append(bc, bb); if (n) blk.append(imgs); if (b.q) blk.append(el('div', 'bq', b.q)); blk.append(bline); sec.append(blk); nblk++;   // q: 문제 문장 (답 가리기에도 보임)
+    bline.append(bc);
+    if (HASVS) { const cb = el('button', 'chkb'); cb.dataset.chk = b.capkey; cb.title = '다시 볼 문제로 표시'; bline.append(cb); queueMicrotask(() => paintChk(cb, isChk(b.capkey))); }
+    bline.append(bb); if (n) blk.append(imgs); if (b.q) blk.append(qEl(b)); blk.append(bline); sec.append(blk); nblk++;   // q: 문제 문장 (답 가리기에도 보임)
   });
   main.append(sec);
   const t = el('a', 'qz', s.title.replace(/ \(.*?\)/g, '')); t.href = '#s' + si; $('toc').append(t);
 });
 $('subtitle').textContent = (ch.subtitle ? ch.subtitle + ' · ' : '') + `사진 ${nimg}장 · 케이스 ${nblk}개`;
+if (HASVS) {
+  let onlyChk = false;
+  const cnt = () => { const n = document.querySelectorAll('main .block.chk').length; document.querySelector('#jkbar .jkn').textContent = `체크 ${n}개`; $('jkOnly').textContent = onlyChk ? `★ 체크한 것만 (${n}) — 전체 보기` : '☆ 체크한 것만'; };
+  const filt = () => {
+    document.querySelectorAll('main .block').forEach(b => b.classList.toggle('gone', onlyChk && !b.classList.contains('chk')));
+    document.querySelectorAll('main section').forEach((sec, i) => { const any = !!sec.querySelector('.block:not(.gone)'); sec.classList.toggle('gone', !any); const t = $('toc').children[i]; if (t) t.classList.toggle('gone', !any); });
+    $('jkOnly').classList.toggle('on', onlyChk); cnt();
+  };
+  $('jkOnly').onclick = () => { onlyChk = !onlyChk; filt(); scrollTo(0, 0); };
+  $('jkAgain').onclick = () => document.querySelectorAll('main .block').forEach(clearMarks);
+  $('jkReset').onclick = () => { const bs = [...document.querySelectorAll('main .chkb.on')]; if (!bs.length || !confirm(`체크 ${bs.length}개를 모두 지울까요?`)) return; bs.forEach(b => { Store.setCaption(CID, 'chk:' + b.dataset.chk, ''); paintChk(b, false); }); filt(); };
+  main.addEventListener('click', e => {
+    const cb = e.target.closest('.chkb');
+    if (cb) { const on = !cb.classList.contains('on'); Store.setCaption(CID, 'chk:' + cb.dataset.chk, on ? '1' : ''); paintChk(cb, on); if (onlyChk && !on) filt(); else cnt(); return; }
+    const li = e.target.closest('.op li'); if (!li || editing) return;
+    const blk = li.closest('.block'), ol = li.parentNode;
+    if (!document.body.classList.contains('quiz') || blk.classList.contains('done') || li.matches('.hit,.miss')) return;
+    li.classList.add(li.classList.contains('ok') ? 'hit' : 'miss');
+    if (ol.querySelectorAll('.hit,.miss').length >= +ol.dataset.need) blkDone(blk, true);
+  });
+  // 가려진 정답을 직접 눌러 열면 정답 보기에도 ✓ (한 번 더 누르면 닫힘)
+  document.addEventListener('click', e => { const c = e.target.closest('main .bcap.qz'); if (c) { const blk = c.closest('.block'); setTimeout(() => blk.classList.toggle('done', c.classList.contains('reveal'))); } }, true);
+  setTimeout(cnt);
+}
 { const a = document.querySelector('.chtabs a.active'); if (a) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
 
 /* ---------- 3. 저장 상태 표시 ---------- */
@@ -132,7 +188,7 @@ $('pCap').addEventListener('keydown',enterBlur);
 
 /* 답 가리기 (Q) */
 function setQuiz(on){document.body.classList.toggle('quiz',on);$('btnQuiz').classList.toggle('on',on);$('btnQuiz').textContent=on?'🙉 답 보이기':'🙈 답 가리기';
-  document.querySelectorAll('.qz.reveal').forEach(e=>e.classList.remove('reveal'));try{localStorage.setItem('yeongsang:quiz',on?'1':'')}catch(e){}}
+  document.querySelectorAll('.qz.reveal').forEach(e=>e.classList.remove('reveal'));document.querySelectorAll('.block.done').forEach(b=>b.classList.remove('done'));try{localStorage.setItem('yeongsang:quiz',on?'1':'')}catch(e){}}
 $('btnQuiz').onclick=()=>setQuiz(!document.body.classList.contains('quiz'));
 setQuiz(localStorage.getItem('yeongsang:quiz')==='1');
 document.addEventListener('click',e=>{if(!document.body.classList.contains('quiz')||editing)return;
@@ -161,7 +217,7 @@ $('btnSave').onclick=async()=>{
         }
         const n=figs.length,c=n===1?1:(n===2||n===4)?2:3,bc=b.querySelector('.bcap'),bid=b.dataset.b;
         const bq=b.querySelector('.bq');
-        bl.push(`<div class="block" data-b="${bid}">${n?`<div class="imgs" style="--c:${c}">${figs.join('')}</div>`:''}${bq?`<div style="margin-top:10px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f4f1ea;border-radius:8px;padding:8px 10px">${esc(bq.textContent)}</div>`:''}<div class="bline"><div class="bcap cap" data-k="${esc(bc.dataset.k)}">${esc(bc.textContent)}</div><button data-present="${bid}" title="여기부터 프레젠테이션">▶</button></div></div>`);
+        bl.push(`<div class="block" data-b="${bid}">${n?`<div class="imgs" style="--c:${c}">${figs.join('')}</div>`:''}${bq?`<div style="margin-top:10px;font-size:14px;line-height:1.55;white-space:pre-wrap;background:#f4f1ea;border-radius:8px;padding:8px 10px">${esc(bq.dataset.text||bq.textContent)}</div>`:''}<div class="bline"><div class="bcap cap" data-k="${esc(bc.dataset.k)}">${esc(bc.textContent)}</div><button data-present="${bid}" title="여기부터 프레젠테이션">▶</button></div></div>`);
       }
       const t=sec.dataset.title;
       secs.push(`<section id="s${si}" data-title="${esc(t)}"><h2>${esc(t)} <button data-present="${si}-1">▶ 여기부터</button></h2>${sec.querySelector('.meta').outerHTML}${sec.querySelector('.snote')?`<div class="meta" style="color:#4a463f">${esc(sec.querySelector('.snote').textContent)}</div>`:''}${bl.join('')}</section>`);
@@ -209,8 +265,9 @@ const Exam=(()=>{
   const norm=t=>String(t).replace(/\s+/g,'').toLowerCase();
   let saved={};try{saved=JSON.parse(localStorage.getItem(CFG)||'{}')}catch(e){}
   /* 범위 → 문제 재료(case) 목록 */
-  function casesOf(c,offSecs,photoOnly){const off=new Set(offSecs||[]);
-    return c.sections.flatMap((s,si)=>off.has(si)?[]:s.blocks.filter(b=>(b.quiz||b.images.length)&&(!photoOnly||b.images.length)).map(b=>({cid:c.id,ch:c.title,sec:s.title,si,b})))}
+  const chkd=(cid,b)=>Store.caption(cid,'chk:'+b.capkey)==='1';
+  function casesOf(c,offSecs,photoOnly){const off=new Set(offSecs||[]),oc=$('emChk').checked;
+    return c.sections.flatMap((s,si)=>off.has(si)?[]:s.blocks.filter(b=>(b.quiz||b.images.length)&&(!photoOnly||b.images.length)&&(!oc||chkd(c.id,b))).map(b=>({cid:c.id,ch:c.title,sec:s.title,si,b})))}
   const titlesOf=c=>[...new Set(c.sections.filter(s=>s.blocks.some(b=>b.images.length&&!b.quiz)).map(s=>s.title))];
   /* ---------- 시작 창 ---------- */
   const has=id=>chapters.some(c=>c.id===id);
@@ -235,7 +292,7 @@ const Exam=(()=>{
       d.append(box);SL.append(d)})}
   const allCases=ids=>chapters.filter(c=>ids.includes(c.id)).flatMap(c=>casesOf(c,offs[c.id],$('emPhoto').checked));
   const updN=()=>{const n=allCases(picked()).length;$('emAllN').textContent=`(${n}문제)`;$('emCount').textContent=n?`고른 범위: ${n}문제`:'고른 범위에 문제가 없어요'};
-  list.addEventListener('change',()=>{drawSecs();updN()});$('emPhoto').onchange=()=>{drawSecs();updN()};
+  list.addEventListener('change',()=>{drawSecs();updN()});$('emPhoto').onchange=$('emChk').onchange=()=>{drawSecs();updN()};
   $('emAll').onclick=()=>{boxes().forEach(b=>b.checked=true);drawSecs();updN()};
   $('emThis').onclick=()=>{boxes().forEach(b=>b.checked=b.value===CID);drawSecs();updN()};
   $('btnExam').onclick=()=>{if(editing)setEdit(false);$('emStat').textContent='';$('emGo').disabled=false;drawSecs();updN();P.hidden=false};
@@ -262,13 +319,14 @@ const Exam=(()=>{
     if(out.length<3)add(chapters.flatMap(x=>x.sections.flatMap(s=>s.blocks)).map(b=>b.quiz&&b.quiz.pick?{quiz:{pick:b.quiz.pick,pool:qz.pool}}:b));
     return out.slice(0,3)}
   function make(k){const qz=k.b.quiz,q=Object.assign({},k,{picked:null,dom:null});
-    if(qz&&qz.opts){q.text=qz.q;q.opts=qz.opts.slice();q.ok=new Set(qz.ans)}
+    if(qz&&qz.opts){const v=qz.vars&&qz.vars.length?qz.vars[Math.floor(Math.random()*qz.vars.length)]:qz;   // 비슷한 문제(변형) 중 하나
+      q.text=v.s||v.q;q.opts=v.o||v.opts.slice();q.ok=new Set(v.ans);q.any=!!v.any}
     else if(qz&&qz.pick){q.text=qz.q||'이 사진의 답은?';q.opts=shuffle([qz.pick,...pickPool(k)]);q.ok=new Set([q.opts.indexOf(qz.pick)])}
     else{const c=chapters.find(c=>c.id===k.cid);
       const others=shuffle(chapters.filter(x=>x.id!==k.cid&&cfg.ids.includes(x.id))).concat(shuffle(chapters.filter(x=>x.id!==k.cid&&!cfg.ids.includes(x.id))));
       const pool=[...new Set([...shuffle(titlesOf(c)),...others.flatMap(x=>shuffle(titlesOf(x)))])].filter(t=>t!==k.sec);
       q.text='이 케이스의 질환은?';q.opts=shuffle([k.sec,...pool.slice(0,3)]);q.ok=new Set([q.opts.indexOf(k.sec)])}
-    q.multi=q.ok.size>1;q.answerText=[...q.ok].sort((a,b)=>a-b).map(i=>q.opts[i]).join(' / ');return q}
+    q.multi=q.ok.size>1&&!q.any;q.answerText=[...q.ok].sort((a,b)=>a-b).map(i=>q.opts[i]).join(' / ');return q}
   function begin(cases,n){
     qs=shuffle(cases.slice());if(n!=='all')qs=qs.slice(0,+n);
     qs=qs.map(make);qi=0;score=0;wrong=[];
@@ -289,11 +347,13 @@ const Exam=(()=>{
     G.style.gridTemplateColumns='repeat('+L.c+',minmax(0,1fr))';G.style.gridTemplateRows='repeat('+L.r+',minmax(0,1fr))';
     figs.forEach((f,i)=>{const cell=el('div','pcell'),pi=el('div','pi'),im=el('img');im.src=f.querySelector('img').src;pi.append(im);pi.onclick=()=>openZoom(d.blk,i);cell.append(pi);
       if(answered)cell.append(el('div','pic',f.querySelector('.icap').textContent));G.append(cell)})}
+  function chkPaint(){const b=$('eChk'),q=qs[qi];b.hidden=!!res||!q;if(q&&!res){const on=chkd(q.cid,q.b);b.textContent=on?'★':'☆';b.classList.toggle('on',on)}}
+  $('eChk').onclick=()=>{const q=qs[qi];if(!q||res)return;Store.setCaption(q.cid,'chk:'+q.b.capkey,chkd(q.cid,q.b)?'':'1');chkPaint()};
   function top(){$('eTop').textContent=res?'🎯 퀴즈 결과':`🎯 ${qi+1} / ${qs.length}`;$('eScore').textContent=res?'':`맞음 ${score}`}
   function show(){if(res){res.remove();res=null}
     CH.hidden=false;$('eFoot').hidden=false;$('eQ').hidden=false;
     answered=false;sel=new Set();const q=qs[qi];O.classList.toggle('noimg',!q.b.images.length);fillCaps(q,false);top();
-    $('eQ').textContent=q.text+(q.multi&&!/답\s*\d+\s*개/.test(q.text)?`  (답 ${q.ok.size}개)`:'');
+    $('eQ').textContent=q.text+(q.any?`  (답 ${q.ok.size}개 중 1개만 고르기)`:q.multi&&!/답\s*\d+\s*개/.test(q.text)?`  (답 ${q.ok.size}개)`:'');chkPaint();
     CH.innerHTML='';CH.classList.toggle('many',q.opts.length>6);q.opts.forEach((t,i)=>{const b=el('button');b.append(el('span','n',String(i+1)),t);b.onclick=()=>choose(i);CH.append(b)});
     $('eFb').textContent=q.multi?`정답을 ${q.ok.size}개 골라서 확인을 누르세요`:(q.b.images.length?'사진을 누르면 확대돼요':'보기를 고르세요');
     $('eNext').textContent='확인';$('eNext').hidden=!q.multi;grid();
@@ -304,7 +364,7 @@ const Exam=(()=>{
     $('eFb').textContent=`${sel.size}개 골랐어요 (정답 ${q.ok.size}개) — 확인을 누르세요`}
   function answer(){if(answered||res||!sel.size)return;answered=true;const q=qs[qi];
     q.pickedIdx=[...sel];q.picked=q.pickedIdx.sort((a,b)=>a-b).map(i=>q.opts[i]).join(' / ');
-    const ok=sel.size===q.ok.size&&[...sel].every(i=>q.ok.has(i));
+    const ok=q.any?[...sel].every(i=>q.ok.has(i)):sel.size===q.ok.size&&[...sel].every(i=>q.ok.has(i));
     if(ok)score++;else wrong.push(q);
     [...CH.children].forEach((b,j)=>{b.disabled=true;b.classList.remove('sel');if(q.ok.has(j))b.classList.add('right');else if(sel.has(j))b.classList.add('wrong')});
     fillCaps(q,true);top();
@@ -316,12 +376,13 @@ const Exam=(()=>{
     if(q.b.q){const src=(q.b.q.match(/출제: .*/)||[''])[0];if(src)fb.append('\n'+src)}
     $('eNext').textContent=qi===qs.length-1?'결과 보기 ›':'다음 ›';$('eNext').hidden=false;grid()}
   function next(){if(!answered){if(qs[qi]&&qs[qi].multi)answer();return}if(qi<qs.length-1){qi++;show()}else result()}
-  function result(){CH.hidden=true;$('eFoot').hidden=true;$('eQ').hidden=true;O.classList.remove('noimg');G.innerHTML='';
+  function result(){$('eChk').hidden=true;CH.hidden=true;$('eFoot').hidden=true;$('eQ').hidden=true;O.classList.remove('noimg');G.innerHTML='';
     res=el('div','eres');$('eStage').append(res);top();
     const pct=Math.round(score/qs.length*100);
     res.append(el('h3',null,`${score} / ${qs.length}  (${pct}%)`),el('div','sub',wrong.length?`틀린 문제 ${wrong.length}개 — 누르면 크게 볼 수 있어요`:'모두 맞혔어요! 🎉'));
     const bs=el('div','btns');
     if(wrong.length){const b=el('button','primary','틀린 문제만 다시 풀기');b.onclick=()=>begin(wrong.map(q=>({cid:q.cid,ch:q.ch,sec:q.sec,si:q.si,b:q.b})),'all');bs.append(b)}
+    if(wrong.length){const b=el('button',null,'틀린 문제 모두 ☆ 체크');b.onclick=()=>{wrong.forEach(q=>Store.setCaption(q.cid,'chk:'+q.b.capkey,'1'));b.textContent=`☆ ${wrong.length}개 체크했어요`;b.disabled=true};bs.append(b)}
     const again=el('button',wrong.length?null:'primary','새로 섞어서 다시');again.onclick=()=>begin(allCases(cfg.ids),cfg.n);
     const cl=el('button',null,'닫기');cl.onclick=close;bs.append(again,cl);res.append(bs);
     const wl=el('div','wl');
@@ -383,7 +444,7 @@ function renderPresent(){const b=blocks[pcur];const figs=[...b.querySelectorAll(
     if(editing){pc.contentEditable='true';if(!pc.textContent)pc.style.display='block';pc.dataset.ph='1'}
     pc.addEventListener('input',()=>{const ic=f.querySelector('.icap');ic.textContent=pc.textContent;persistEl(ic)});pc.addEventListener('keydown',enterBlur);
     cell.appendChild(pc);g.appendChild(cell)});
-  const bq=b.querySelector('.bq');$('pQ').textContent=bq?bq.textContent:'';$('present').classList.toggle('noimg',!figs.length);
+  const bq=b.querySelector('.bq');$('pQ').textContent=bq?(bq.dataset.text||bq.textContent):'';$('present').classList.toggle('noimg',!figs.length);
   $('pCap').textContent=b.querySelector('.bcap').textContent;$('pCap').classList.remove('reveal');$('pSec').classList.remove('reveal');
   $('pSec').textContent=b.closest('section').dataset.title;$('pCount').textContent=(pcur+1)+' / '+blocks.length}
 function present(i){pcur=Math.max(0,Math.min(blocks.length-1,i));$('present').classList.add('open');document.body.style.overflow='hidden';renderPresent();
